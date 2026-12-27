@@ -20,7 +20,8 @@ declare namespace Dialog {
  function confirm(o:{message:string;title?:string;cancelLabel?:string;confirmLabel?:string}):Promise<boolean>
  function prompt(o:{title:string;message?:string;defaultValue?:string;placeholder?:string;cancelLabel?:string;confirmLabel?:string}):Promise<string|null> }
 declare namespace Storage { function set<T>(k:string,v:T):boolean; function get<T>(k:string):T|null; function remove(k:string):void }
-declare namespace Device { const screen:{width:number;height:number;scale:number} }
+declare namespace BackgroundKeeper { function keepAlive():Promise<boolean>; function stopKeepAlive():Promise<void> }
+declare namespace Device { function setWakeLockEnabled(e:boolean):void; const screen:{width:number;height:number;scale:number} }
 declare namespace Location { function reverseGeocode(o:{latitude:number;longitude:number;locale?:string}):Promise<{name?:string;locality?:string;administrativeArea?:string}[]|null> }
 declare namespace Vision { function recognizeText(i:UIImage,o?:{recognitionLevel?:"accurate"|"fast";recognitionLanguages?:string[];usesLanguageCorrection?:boolean}):Promise<{text:string;candidates:any[]}> }
 declare const console:{log(...a:any[]):void;error(...a:any[]):void}
@@ -28,6 +29,7 @@ declare function setTimeout(f:()=>void,ms:number):number
 declare function clearTimeout(id: number): void
 declare namespace JSX { interface Element { __node:true } interface ElementChildrenAttribute { children:{} } interface IntrinsicAttributes { key?:string|number } interface IntrinsicElements {} }
 declare module "scripting" {
+ const AppEvents:{scenePhase:{addListener(f:(p:"active"|"inactive"|"background")=>void):void;removeListener(f:(p:"active"|"inactive"|"background")=>void):void}}
  type N = JSX.Element|null|undefined; type C = N|(N|N[])[]
  type Al="top"|"center"|"bottom"|"leading"|"trailing"|"topLeading"|"topTrailing"|"bottomLeading"|"bottomTrailing"
  type Color="systemOrange"|"systemRed"|"systemPurple"|"systemBlue"|"systemGreen"|"systemIndigo"|"secondaryLabel"|"tertiaryLabel"|"label"|"white"|"systemBackground"|"secondarySystemGroupedBackground"

@@ -4,3 +4,4 @@ const h=n=>{const C=({children,...p})=>React.createElement(n,p,children, ...(p.s
 export const Button=h("Button"),HStack=h("HStack"),Image=h("Image"),LazyVGrid=h("LazyVGrid"),List=h("List"),NavigationStack=h("NavigationStack"),Picker=h("Picker"),ProgressView=h("ProgressView"),ScrollView=h("ScrollView"),Section=h("Section"),Spacer=h("Spacer"),Text=h("Text"),TextField=h("TextField"),VStack=h("VStack"),ZStack=h("ZStack")
 export const Navigation={present:o=>{globalThis.__presented.push(o);return new Promise(r=>{globalThis.__close=r})},useDismiss:()=>()=>{globalThis.__close?.()}}
 export const Script={exit(){globalThis.__exited=true}}
+export const AppEvents={scenePhase:{addListener:f=>globalThis.__fase?.(f),removeListener:()=>globalThis.__fase?.(null)}}
