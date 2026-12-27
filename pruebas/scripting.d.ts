@@ -25,6 +25,7 @@ declare namespace Location { function reverseGeocode(o:{latitude:number;longitud
 declare namespace Vision { function recognizeText(i:UIImage,o?:{recognitionLevel?:"accurate"|"fast";recognitionLanguages?:string[];usesLanguageCorrection?:boolean}):Promise<{text:string;candidates:any[]}> }
 declare const console:{log(...a:any[]):void;error(...a:any[]):void}
 declare function setTimeout(f:()=>void,ms:number):number
+declare function clearTimeout(id: number): void
 declare namespace JSX { interface Element { __node:true } interface ElementChildrenAttribute { children:{} } interface IntrinsicAttributes { key?:string|number } interface IntrinsicElements {} }
 declare module "scripting" {
  type N = JSX.Element|null|undefined; type C = N|(N|N[])[]

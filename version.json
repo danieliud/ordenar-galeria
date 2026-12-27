@@ -1,12 +1,13 @@
 {
   "formato": 1,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "fecha": "2026-12-27",
-  "archivo": "app/1.2.0.tsx",
-  "sha256": "35b3a8fcb6eaa6597c63574015d78102ab97df3e747858513c707573b60d816f",
-  "bytes": 63287,
+  "archivo": "app/1.2.1.tsx",
+  "sha256": "d9a72bb71683cc35fa1e198f3e8a69b6db9a9b9bcb57515bd137b6480b77c884",
+  "bytes": 66522,
   "cambios": [
-    "La app busca sola si hay una versión nueva y te la ofrece.",
-    "Podés volver a la versión anterior desde el inicio."
+    "Cambié cómo se cargan las miniaturas, para que no queden vacías.",
+    "Repetidas también comprueba las fotos que están solo en iCloud: baja una copia chica de las que parecen iguales.",
+    "En Papeles podés bajar y leer las que faltaron, con un botón."
   ]
 }

@@ -6,7 +6,7 @@ App para iPhone que encuentra capturas viejas, fotos repetidas o parecidas y vid
 - Nunca borra sola: hay que confirmar en la app y otra vez en iOS.
 - Cada versión nueva muestra qué cambia y se instala solo si la persona la acepta. La anterior queda guardada para poder volver.
 
-**Estado:** la actualización pasó las pruebas simuladas, pero todavía no se probó en un iPhone.
+**Estado:** la app se está probando en un iPhone. La actualización desde la app pasó las pruebas simuladas.
 
 ## Qué hay
 
