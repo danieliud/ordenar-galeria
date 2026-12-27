@@ -1,0 +1,1 @@
+{"compilerOptions": {"strict": true, "noEmit": true, "jsx": "preserve", "target": "es2021", "module": "esnext", "moduleResolution": "bundler", "lib": ["es2021"], "types": [], "noUnusedLocals": true}, "files": ["scripting.d.ts", "../index.tsx", "../app_a.tsx", "../app_b.tsx"]}

@@ -1,0 +1,9 @@
+{
+  "name": "Galeria",
+  "icon": "photo.on.rectangle.angled",
+  "color": "rgba(10, 132, 255, 1)",
+  "version": "1.2.0",
+  "description": "Ordena la galería del iPhone: capturas viejas, repetidas, parecidas, videos pesados y álbumes.",
+  "permissions": ["photos"],
+  "entry": "index.tsx"
+}

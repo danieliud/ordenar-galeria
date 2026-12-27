@@ -1,0 +1,14 @@
+{
+  "name": "pruebas-galeria",
+  "private": true,
+  "scripts": {
+    "test": "tsc -p tsconfig.json && tsc -p tsconfig.actualizable.json && node run.mjs && node run.mjs 1.2.0 && node loader.mjs && esbuild logic.ts --format=esm --outfile=logic.mjs && node bench.mjs"
+  },
+  "dependencies": {
+    "@types/react": "^18.3.33",
+    "esbuild": "^0.28.2",
+    "react": "^18.3.1",
+    "react-test-renderer": "^18.3.1",
+    "typescript": "^7.1.2"
+  }
+}

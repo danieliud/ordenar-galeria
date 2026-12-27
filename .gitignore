@@ -1,0 +1,5 @@
+node_modules/
+pruebas/out.mjs
+pruebas/mock2.mjs
+pruebas/logic.mjs
+.DS_Store

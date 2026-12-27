@@ -1,0 +1,12 @@
+{
+  "formato": 1,
+  "version": "1.2.0",
+  "fecha": "2026-12-27",
+  "archivo": "app/1.2.0.tsx",
+  "sha256": "35b3a8fcb6eaa6597c63574015d78102ab97df3e747858513c707573b60d816f",
+  "bytes": 63287,
+  "cambios": [
+    "La app busca sola si hay una versión nueva y te la ofrece.",
+    "Podés volver a la versión anterior desde el inicio."
+  ]
+}

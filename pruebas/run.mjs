@@ -1,0 +1,73 @@
+import {build} from "esbuild"; import React from "react"; import TR from "react-test-renderer"; import assert from "node:assert"
+globalThis.IS_REACT_ACT_ENVIRONMENT=true
+const nueva=process.argv[2]==="1.2.0"
+await build({entryPoints:[nueva?"../app/1.2.0.tsx":"../version-1.1/index.tsx"],outfile:"./out.mjs",bundle:false,format:"esm",jsx:"automatic"})
+let src=(await import("node:fs")).readFileSync("out.mjs","utf8").replace('"scripting"','"./mock.mjs"')
+if(nueva)src+='\nimport {Script as S} from "./mock.mjs";abrir({version:"1.2.0",anterior:"1.1.0",listo(){globalThis.__listo=true},buscar(){},volver(){}}).then(()=>S.exit())\n'
+;(await import("node:fs")).writeFileSync("out.mjs",src)
+// ── imágenes de mentira ──
+const rnd=s=>()=>{s=(s*1664525+1013904223)>>>0;return s/2**32}
+function escena(seed,W,H,o={}){const r=rnd(seed);const bl=[...Array(14)].map(()=>[r(),r(),.05+r()*.25,r()*255,r()*255,r()*255]);const base=[r()*200,r()*200,r()*200];const nr=rnd(seed*7+(o.ruido||0));const px=new Uint8Array(W*H*4)
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const u=x/W+(o.dx||0),v=y/H+(o.dy||0);let c=[...base];for(const b of bl)if((u-b[0])**2+(v-b[1])**2<b[2]**2)c=[b[3],b[4],b[5]];const i=(y*W+x)*4;const n=o.ruido?(nr()-.5)*o.ruido:0;for(let k=0;k<3;k++)px[i+k]=Math.max(0,Math.min(255,c[k]+n));px[i+3]=255}return px}
+function chat(seed,W,H){const px=new Uint8Array(W*H*4).fill(245);const r=rnd(seed);for(let l=0;l<18;l++){const y0=Math.floor((l+.5)*H/19),len=r()*.7+.1,left=r()>.5;for(let y=y0;y<y0+H/60;y++)for(let x=0;x<W*len;x++)if(((x/(W/90))|0)%2){const X=Math.floor(left?x+W*.05:W*.95-x);const i=(Math.floor(y)*W+X)*4;px[i]=px[i+1]=px[i+2]=40}}return px}
+let now=Date.now(),D=864e5,id=0;const lib=[];const borradas=[];let pidioIOS=0,respuestaIOS=true
+function add(p){const a={localIdentifier:"A"+(id++),mediaType:"image",mediaSubtypes:[],pixelWidth:4032,pixelHeight:3024,creationDate:now-D*30-id*36e5,duration:0,isFavorite:false,isHidden:false,location:null,sourceType:"userLibrary",...p}
+ a.requestImage=async o=>{if(a.nube&&!o.allowNetworkAccess)return null;const k=Math.min(o.targetWidth/a.pixelWidth,o.targetHeight/a.pixelHeight);const W=Math.max(1,Math.round(a.pixelWidth*k)),H=Math.max(1,Math.round(a.pixelHeight*k));return{width:W,height:H,_a:a,getPixelData:()=>({width:W,height:H,data:{toUint8Array:()=>a.pinta(W,H)}})}};lib.push(a);return a}
+const E={}
+for(let s=1;s<=60;s++)add({pinta:(W,H)=>escena(s*101,W,H),location:s<=20?{latitude:-41.13+s*.001,longitude:-71.3}:s<=32?{latitude:-34.6,longitude:-58.4+s*.001}:null})
+E.copia=add({pinta:(W,H)=>escena(101,W,H,{ruido:6})})                       // copia recomprimida de A0
+E.chica=add({pinta:(W,H)=>escena(202,W,H,{ruido:8}),pixelWidth:1600,pixelHeight:1200}) // A1 por WhatsApp
+E.favCopia=add({pinta:(W,H)=>escena(303,W,H),isFavorite:true})                // favorita igual a A2: tiene que quedar la favorita
+const t=now-D*3; for(let k=0;k<4;k++)E["raf"+k]=add({pinta:(W,H)=>escena(9999,W,H,{dx:k*.012,dy:k*.006}),creationDate:t+k*4000})
+for(let s=0;s<40;s++)add({pinta:(W,H)=>chat(s+1,W,H),pixelWidth:1170,pixelHeight:2532,mediaSubtypes:["photoScreenshot"],creationDate:now-D*(s*10+1)})
+E.nube=add({pinta:(W,H)=>escena(5,W,H),nube:true}); E.compartida=add({pinta:(W,H)=>escena(6,W,H),sourceType:"cloudShared"})
+E.recibo=add({pinta:(W,H)=>chat(500,W,H),texto:"Factura B  Total $ 12.500 "+"detalle de compra ".repeat(8)})
+for(let s=0;s<3;s++)add({mediaType:"video",duration:60*(s+1),pixelWidth:3840,pixelHeight:2160,pinta:(W,H)=>escena(s+70,W,H)})
+// ── iOS de mentira ──
+const albumes=[];let perm="notDetermined"
+globalThis.Photos={authorizationStatus:()=>perm,fetchAssets:async o=>{if(perm==="notDetermined")perm=globalThis.__darPermiso;if(perm==="denied")throw new Error("denied");if(globalThis.__fallas>0){globalThis.__fallas--;throw new Error("Permission denied. Please check if Photos is authorized.")}if(Array.isArray(o))return lib.filter(a=>o.includes(a.localIdentifier));return lib.filter(a=>!o?.mediaType||a.mediaType===o.mediaType).sort((a,b)=>b.creationDate-a.creationDate)},
+ fetchAlbums:async()=>albumes,createAlbum:async title=>{const it=[];const al={title,localIdentifier:"L"+albumes.length,it,fetchAssets:async()=>it,addAssets:async x=>{it.push(...x);return true}};albumes.push(al);return al},
+ deleteAssets:async as=>{pidioIOS++;if(!respuestaIOS)return false;for(const a of as){borradas.push(a.localIdentifier);lib.splice(lib.indexOf(a),1)}return true}}
+const dialogos=[];let resp=[];globalThis.Dialog={alert:async o=>{dialogos.push(["alert",o])},confirm:async o=>{dialogos.push(["confirm",o]);return resp.length?resp.shift():true},prompt:async o=>{dialogos.push(["prompt",o]);return resp.length?resp.shift():o.defaultValue}}
+const st={};globalThis.Storage={set:(k,v)=>{st[k]=v;return true},get:k=>st[k]??null};globalThis.Device={screen:{width:390,height:844,scale:3}}
+globalThis.Location={reverseGeocode:async o=>[{locality:o.latitude<-40?"San Carlos de Bariloche":"Buenos Aires"}]}
+globalThis.Vision={recognizeText:async i=>({text:i._a.texto??"hola",candidates:[]})}
+globalThis.__presented=[];const act=TR.act
+globalThis.__darPermiso="denied"
+await import("./out.mjs"); let root; await act(async()=>{root=TR.create(globalThis.__presented[0].element)})
+const all=n=>root.root.findAll(x=>typeof x.type==="string"&&x.type===n)
+const texto=n=>n.findAll(x=>x.type==="Text").map(x=>[].concat(x.props.children).join("")).join(" | ")
+const pantalla=()=>all("Text").map(x=>[].concat(x.props.children).join("")).join(" | ")
+const espera=(ms=30)=>act(async()=>{await new Promise(r=>setTimeout(r,ms))})
+async function boton(t){const b=all("Button").find(x=>x.props.title===t||(!x.props.title&&texto(x).includes(t)));assert(b,"no hay botón: "+t+" en "+pantalla().slice(0,300));assert(!b.props.disabled,"deshabilitado: "+t);await act(async()=>{await b.props.action()});await espera()}
+const elegir=async v=>{await act(async()=>all("Picker")[0].props.onChanged(v));await espera()}
+const toca=async i=>{const c=all("VStack").filter(x=>x.props.onTapGesture)[i];await act(async()=>c.props.onTapGesture());await espera()}
+const marcas=()=>all("Image").filter(x=>x.props.systemName==="checkmark.circle.fill").length
+const ok=m=>console.log("✓",m)
+await boton("Empezar");assert(pantalla().includes("Falta el permiso"));ok("sin permiso: lo explica")
+perm="limited";globalThis.__fallas=99;await boton("Reintentar");await espera(2400);assert(pantalla().includes("Falta el permiso"));ok("error de permiso con acceso limitado: muestra cómo darlo, sin cartel de error")
+globalThis.__fallas=2;await boton("Reintentar");await espera(1700);assert(pantalla().includes("Para que vea todas"));ok("si falla y después anda: reintenta sola y avisa del acceso limitado")
+perm="authorized";globalThis.__fallas=0;await boton("Actualizar");assert(pantalla().includes("Hacer lugar"));ok("con permiso: abre el inicio → "+pantalla().slice(0,110))
+assert(!pantalla().includes("NaN"))
+await boton("Capturas viejas");console.log("  ",pantalla().slice(0,130));assert.equal(marcas(),0);ok("capturas: nada marcado de entrada")
+assert(all("Button").find(b=>b.props.title==="Borrar lo elegido").props.disabled);ok("borrar está apagado sin elegir")
+await toca(0);await toca(1);assert.equal(marcas(),2);resp=[false];await boton("Borrar lo elegido");assert.equal(pidioIOS,0);assert.equal(borradas.length,0);ok("cancelar en la app: no borra ni llama a iOS")
+respuestaIOS=false;await boton("Borrar lo elegido");assert.equal(pidioIOS,1);assert.equal(borradas.length,0);assert.equal(marcas(),2);ok("cancelar en iOS: no borra y conserva lo elegido")
+respuestaIOS=true;const antes=lib.length;await boton("Borrar lo elegido");assert.equal(borradas.length,2);assert.equal(lib.length,antes-2);ok("confirmar: borra exactamente las 2 elegidas")
+await boton("Elegir las de esta tanda");await boton("Ninguna");assert.equal(marcas(),0);await boton("Volver")
+await boton("Repetidas");await elegir("todas");let t0=Date.now();await act(async()=>{all("Button").find(b=>b.props.title==="Empezar a comparar").props.action()});for(let i=0;i<200&&!pantalla().includes("Comparar")&&!all("Button").some(b=>b.props.title==="Comparar de nuevo");i++)await espera(50)
+console.log("  ",pantalla().slice(0,330));const nM=marcas();console.log("   marcadas",nM,"ms",Date.now()-t0)
+const grupos=all("Button").filter(b=>b.props.title==="Dejar solo una").length;assert.equal(grupos,3,"grupos repetidas "+grupos);assert.equal(nM,3);ok("repetidas: encuentra las 3 copias y ninguna captura de chat")
+borradas.length=0;await boton("Borrar lo elegido");console.log("   borradas",borradas.join(),"copias",E.copia.localIdentifier,E.chica.localIdentifier,"fav",E.favCopia.localIdentifier);assert(!borradas.includes(E.favCopia.localIdentifier)&&borradas.includes("A2")&&!borradas.includes("A0")&&borradas.includes(E.copia.localIdentifier)&&borradas.includes(E.chica.localIdentifier));ok("deja la favorita y la de mayor tamaño")
+await boton("Volver");await boton("Parecidas");assert.equal(all("Button").filter(b=>b.props.title==="Dejar solo una").length,1);assert.equal(marcas(),0);ok("parecidas: junta las 4 tomas, sin marcar nada")
+await boton("Dejar solo una");assert.equal(marcas(),3);for(let i=0;i<4;i++){const c=all("ZStack").filter(z=>z.props.alignment==="bottomTrailing")[i];if(!c.findAll(x=>x.props.systemName==="checkmark.circle.fill").length){await toca(i);break}}
+dialogos.length=0;resp=[false];await boton("Borrar lo elegido");assert(dialogos[0][1].message.includes("no queda ninguna copia"));ok("avisa si elegís todo el grupo")
+await boton("Volver");await boton("Videos pesados");console.log("  ",pantalla().slice(0,200));await toca(0);assert(pantalla().includes("50%"));await boton("Volver")
+await boton("Por fecha");console.log("  ",pantalla().slice(0,160));await act(async()=>all("HStack").filter(x=>x.props.onTapGesture)[0].props.onTapGesture());resp=[];await act(async()=>{await all("Button").find(b=>b.props.title.startsWith("Armar")).props.action()});await espera(80);assert.equal(albumes.length,1);console.log("   álbum:",albumes[0].title,albumes[0].it.length);const n1=albumes[0].it.length
+await act(async()=>all("HStack").filter(x=>x.props.onTapGesture)[0].props.onTapGesture());await act(async()=>{await all("Button").find(b=>b.props.title.startsWith("Armar")).props.action()});await espera(80);assert.equal(albumes.length,1);assert.equal(albumes[0].it.length,n1);ok("álbum por fecha: repetirlo no duplica álbum ni fotos");await boton("Volver")
+await boton("Por lugar");await espera(80);console.log("  ",pantalla().slice(0,260));assert.equal(all("HStack").filter(x=>x.props.onTapGesture).length,2)
+await act(async()=>all("HStack").filter(x=>x.props.onTapGesture)[0].props.onTapGesture());dialogos.length=0;await act(async()=>{await all("Button").find(b=>b.props.title.startsWith("Armar")).props.action()});assert(dialogos[0][1].message.includes("Ponele nombre"));ok("lugares: pide nombre antes de armar")
+await act(async()=>{all("Button").find(b=>b.props.title==="Buscar los nombres").props.action()});await espera(2700);assert(pantalla().includes("Bariloche"));await act(async()=>{await all("Button").find(b=>b.props.title.startsWith("Armar")).props.action()});await espera(80);assert.equal(albumes[1].title,"San Carlos de Bariloche");ok("lugares: nombra y arma ("+albumes[1].it.length+" fotos)");await boton("Volver")
+await boton("Papeles y comprobantes");await act(async()=>{all("Button").find(b=>b.props.title==="Empezar a leer").props.action()});for(let i=0;i<60&&!all("TextField").length;i++)await espera(50);console.log("  ",pantalla().slice(0,160));assert(pantalla().includes("1 foto con texto"));await act(async()=>all("TextField")[0].props.onChanged("factura"));assert(pantalla().includes("1 foto con texto"));await act(async()=>all("TextField")[0].props.onChanged("zzz"));assert(pantalla().includes("0 fotos con texto"));ok("papeles: lee y busca por palabra");await act(async()=>all("TextField")[0].props.onChanged(""));await boton("Álbum con todas");assert.equal(albumes[2].title,"Papeles y comprobantes");await boton("Volver")
+await boton("Tus fotos y los permisos");await boton("Volver");await boton("Cerrar");await espera();assert(globalThis.__exited);ok("cerrar termina el script")
+const errores=dialogos.filter(d=>d[1].title==="Algo falló");assert.equal(errores.length,0);if(nueva)assert(globalThis.__listo,"no avisó que abrió");console.log("TODO OK");process.exit(0)

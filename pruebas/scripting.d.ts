@@ -1,0 +1,57 @@
+// Tipos escritos a mano a partir de la documentación oficial (diciembre 2026)
+declare type PHAssetMediaSubtype = "photoPanorama"|"photoHDR"|"photoScreenshot"|"photoLive"|"photoDepthEffect"|"videoStreamed"|"videoHighFrameRate"|"videoTimelapse"
+declare class Data { toUint8Array(): Uint8Array | null; toHexString():string; static fromRawString(s:string,e?:string):Data|null }
+declare namespace Crypto { function sha256(d:Data):Data }
+declare namespace FileManager { function exists(p:string):Promise<boolean>; function readAsString(p:string,e?:string):Promise<string>; function writeAsString(p:string,c:string,e?:string):Promise<void> }
+declare function fetch(u:string,o?:{timeout?:number}):Promise<{ok:boolean;status:number;json():Promise<any>;text():Promise<string>}>
+declare class UIImage { width:number; height:number; getPixelData(): {data:Data;width:number;height:number}|null }
+declare interface PHAsset { localIdentifier:string; mediaType:"image"|"video"|"audio"|"unknown"; mediaSubtypes:PHAssetMediaSubtype[]; pixelWidth:number; pixelHeight:number; creationDate:number|null; modificationDate:number|null; duration:number; isFavorite:boolean; isHidden:boolean; location:{latitude:number;longitude:number}|null; sourceType:"userLibrary"|"cloudShared"|"itunesSynced"|"unknown";
+ requestImage(o?:{targetWidth?:number;targetHeight?:number;contentMode?:"aspectFit"|"aspectFill";deliveryMode?:"opportunistic"|"highQualityFormat"|"fastFormat";version?:"current"|"original"|"unadjusted";allowNetworkAccess?:boolean}):Promise<UIImage|null> }
+declare type PHFetchOptions = {mediaType?:"image"|"video"|"audio";mediaSubtypes?:PHAssetMediaSubtype[];favoritesOnly?:boolean;includeHidden?:boolean;includeAllBurstAssets?:boolean;sortBy?:"creationDate"|"modificationDate";ascending?:boolean;limit?:number;createdAfter?:number;createdBefore?:number}
+declare interface PHAssetCollection { localIdentifier:string; title:string|null; fetchAssets(o?:PHFetchOptions):Promise<PHAsset[]>; addAssets(a:PHAsset[]):Promise<boolean> }
+declare namespace Photos {
+ function authorizationStatus(l?:"addOnly"|"readWrite"):"notDetermined"|"restricted"|"denied"|"authorized"|"limited"
+ function fetchAssets(o?:PHFetchOptions):Promise<PHAsset[]>; function fetchAssets(ids:string[]):Promise<PHAsset[]>
+ function fetchAlbums(o?:{type?:"album"|"smartAlbum"}):Promise<PHAssetCollection[]>
+ function createAlbum(t:string):Promise<PHAssetCollection|null>
+ function deleteAssets(a:PHAsset[]):Promise<boolean> }
+declare namespace Dialog {
+ function alert(o:{message:string;title?:string;buttonLabel?:string}):Promise<void>
+ function confirm(o:{message:string;title?:string;cancelLabel?:string;confirmLabel?:string}):Promise<boolean>
+ function prompt(o:{title:string;message?:string;defaultValue?:string;placeholder?:string;cancelLabel?:string;confirmLabel?:string}):Promise<string|null> }
+declare namespace Storage { function set<T>(k:string,v:T):boolean; function get<T>(k:string):T|null; function remove(k:string):void }
+declare namespace Device { const screen:{width:number;height:number;scale:number} }
+declare namespace Location { function reverseGeocode(o:{latitude:number;longitude:number;locale?:string}):Promise<{name?:string;locality?:string;administrativeArea?:string}[]|null> }
+declare namespace Vision { function recognizeText(i:UIImage,o?:{recognitionLevel?:"accurate"|"fast";recognitionLanguages?:string[];usesLanguageCorrection?:boolean}):Promise<{text:string;candidates:any[]}> }
+declare const console:{log(...a:any[]):void;error(...a:any[]):void}
+declare function setTimeout(f:()=>void,ms:number):number
+declare namespace JSX { interface Element { __node:true } interface ElementChildrenAttribute { children:{} } interface IntrinsicAttributes { key?:string|number } interface IntrinsicElements {} }
+declare module "scripting" {
+ type N = JSX.Element|null|undefined; type C = N|(N|N[])[]
+ type Al="top"|"center"|"bottom"|"leading"|"trailing"|"topLeading"|"topTrailing"|"bottomLeading"|"bottomTrailing"
+ type Color="systemOrange"|"systemRed"|"systemPurple"|"systemBlue"|"systemGreen"|"systemIndigo"|"secondaryLabel"|"tertiaryLabel"|"label"|"white"|"systemBackground"|"secondarySystemGroupedBackground"
+ interface V { frame?:{width?:number;height?:number;alignment?:Al}|{alignment?:Al;minWidth?:number;minHeight?:number;maxWidth?:number|"infinity";maxHeight?:number|"infinity"}
+  padding?:true|number|{horizontal?:number|true;vertical?:number|true;top?:number|true;bottom?:number|true;leading?:number|true;trailing?:number|true}
+  background?:Color; foregroundStyle?:Color; opacity?:number; clipped?:boolean; contentShape?:"rect"|"circle"|"capsule"; onTapGesture?:()=>void; allowsHitTesting?:boolean
+  onAppear?:()=>void; onDisappear?:()=>void; disabled?:boolean; tag?:string|number
+  font?:"largeTitle"|"title"|"title2"|"title3"|"headline"|"subheadline"|"body"|"callout"|"footnote"|"caption"|"caption2"|number
+  multilineTextAlignment?:"center"|"leading"|"trailing"; lineLimit?:number
+  buttonStyle?:"automatic"|"bordered"|"borderedProminent"|"borderless"|"plain"; pickerStyle?:"segmented"|"menu"|"inline"; textFieldStyle?:"roundedBorder"|"plain"|"automatic"; progressViewStyle?:"linear"|"circular"|"automatic"
+  scaleToFit?:boolean; scaleToFill?:boolean
+  navigationTitle?:string; navigationBarTitleDisplayMode?:"inline"|"large"|"automatic"
+  toolbar?:{cancellationAction?:N|N[];confirmationAction?:N|N[];topBarLeading?:N|N[];topBarTrailing?:N|N[];bottomBar?:N|N[]}
+  safeAreaInset?:{bottom?:{alignment?:"leading"|"center"|"trailing";spacing?:number;content:JSX.Element};top?:{content:JSX.Element}} }
+ type F<P>=(p:P&V&{key?:string|number})=>JSX.Element
+ const VStack:F<{spacing?:number;alignment?:"leading"|"center"|"trailing";children?:C}>; const HStack:F<{spacing?:number;alignment?:"top"|"center"|"bottom";children?:C}>
+ const ZStack:F<{alignment?:Al;children?:C}>; const Spacer:F<{}>; const List:F<{children?:C}>; const ScrollView:F<{axes?:"vertical"|"horizontal";children?:C}>
+ const Section:F<{header?:N;footer?:N;children?:C}>; const Text:F<{children?:string|string[]}>; const NavigationStack:F<{children?:C}>
+ const LazyVGrid:F<{columns:{size:number|{type:"flexible"|"adaptive";min?:number;max?:number|"infinity"};spacing?:number;alignment?:Al}[];spacing?:number;children?:C}>
+ const Button:F<({title:string;systemImage?:string}|{children:C})&{role?:"destructive"|"cancel"|"close"|"confirm";action:()=>void}>
+ const Image:F<({systemName:string}|{image:UIImage})&{resizable?:boolean}>
+ const Picker:<T extends string|number>(p:{title?:string;value:T;onChanged:(v:T)=>void;children:JSX.Element[]}&V)=>JSX.Element
+ const ProgressView:F<{value?:number;total?:number;title?:string}>
+ const TextField:F<{title:string;value:string;onChanged:(v:string)=>void;prompt?:string}>
+ const Navigation:{present(o:{element:JSX.Element;modalPresentationStyle?:"fullScreen"|"pageSheet"}):Promise<any>;useDismiss():(r?:any)=>void}
+ const Script:{exit(v?:any):void;directory:string}
+ function useState<T>(i:T|(()=>T)):[T,(v:T|((p:T)=>T))=>void]; function useEffect(f:()=>void|(()=>void),d?:any[]):void; function useMemo<T>(f:()=>T,d:any[]):T; function useRef<T>(v:T):{current:T}
+}

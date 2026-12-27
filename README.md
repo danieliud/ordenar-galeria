@@ -1,0 +1,36 @@
+# Ordenar mi galería
+
+App para iPhone que encuentra capturas viejas, fotos repetidas o parecidas y videos pesados, y arma álbumes por fecha, por lugar o de papeles con texto. Corre dentro de Scripting, una app gratuita del App Store con compras adentro, en iOS 17 o más nuevo.
+
+- Mira las fotos en el teléfono: no las sube a ningún lado.
+- Nunca borra sola: hay que confirmar en la app y otra vez en iOS.
+- Cada versión nueva muestra qué cambia y se instala solo si la persona la acepta. La anterior queda guardada para poder volver.
+
+**Estado:** la actualización pasó las pruebas simuladas, pero todavía no se probó en un iPhone.
+
+## Qué hay
+
+| Archivo | Para qué |
+| --- | --- |
+| `index.tsx` | Arranque: abre la app y busca versiones nuevas. Casi nunca cambia. |
+| `app_a.tsx`, `app_b.tsx` | Los dos lugares donde vive la app: la versión en uso y la anterior. |
+| `script.json` | Nombre, ícono y permisos para Scripting. |
+| `version.json` | Cuál es la última versión, qué cambia y la huella de su archivo. |
+| `app/` | El código de cada versión publicada. |
+| `version-1.1/` | La versión de un solo archivo, sin actualizaciones. |
+| `pruebas/` | La simulación. |
+
+El arranque lee `version.json` y `app/` desde la rama `main`, sin cuenta ni clave. Por eso las actualizaciones funcionan solo si el repositorio es público.
+
+## Sacar una versión nueva
+
+1. Crear `app/X.Y.Z.tsx`. Las primeras líneas tienen que decir "versión X.Y.Z".
+2. Actualizar `version.json`: versión, fecha, archivo, `sha256`, `bytes` y cambios.
+3. Correr las pruebas.
+4. Recién después, subir a `main`: desde ese momento se le ofrece a todos los que tienen la app.
+
+`app_a.tsx` tiene que ser igual al archivo de la versión que figura en `VERSION_INCLUIDA`, dentro de `index.tsx`.
+
+## Pruebas
+
+Con Node 22: `cd pruebas && npm install && npm test`. `scripting.d.ts` está escrito a mano desde la documentación de Scripting; no es oficial.
