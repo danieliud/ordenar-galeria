@@ -27,7 +27,10 @@ E.recibo=add({pinta:(W,H)=>chat(500,W,H),texto:"Factura B  Total $ 12.500 "+"det
 for(let s=0;s<3;s++)add({mediaType:"video",duration:60*(s+1),pixelWidth:3840,pixelHeight:2160,pinta:(W,H)=>escena(s+70,W,H)})
 // fotos con el original solo en iCloud: en el teléfono queda una copia chica, o nada
 if(arreglada){E.copiaNube=add({pinta:(W,H)=>escena(1010,W,H,{ruido:6}),soloChica:true});E.reciboNube=add({pinta:(W,H)=>chat(501,W,H),nube:true,texto:"Factura C  Total $ 9.900 "+"detalle de compra ".repeat(8)});E.colgada=add({pinta:(W,H)=>escena(777,W,H),cuelga:true})}
-const REP=arreglada?4:3
+const conExactas=nueva>="1.2.4"
+if(conExactas){const de=(n,seed,p={})=>{const a=lib[n];a.archivo="F"+n;return add({pinta:(W,H)=>escena(seed,W,H),creationDate:a.creationDate,location:a.location,archivo:"F"+n,...p})}
+E.exacta=de(3,404);E.otraFecha=de(4,505,{creationDate:now-D*50});E.exactaNube=de(5,606,{originalNube:true})}
+const REP=conExactas?7:arreglada?4:3
 // ── iOS de mentira ──
 const albumes=[];let perm="notDetermined"
 globalThis.Photos={authorizationStatus:()=>perm,fetchAssets:async o=>{if(perm==="notDetermined")perm=globalThis.__darPermiso;if(perm==="denied")throw new Error("denied");if(globalThis.__fallas>0){globalThis.__fallas--;throw new Error("Permission denied. Please check if Photos is authorized.")}if(Array.isArray(o))return lib.filter(a=>o.includes(a.localIdentifier));return lib.filter(a=>!o?.mediaType||a.mediaType===o.mediaType).sort((a,b)=>b.creationDate-a.creationDate)},
@@ -40,6 +43,7 @@ globalThis.Vision={recognizeText:async i=>({text:i._a.texto??"hola",candidates:[
 const luz=[];let guarda=0;Object.assign(globalThis.Device,{setWakeLockEnabled:v=>luz.push(v)});globalThis.BackgroundKeeper={keepAlive:async()=>{guarda++;return true},stopKeepAlive:async()=>{guarda=0}}
 let fase;globalThis.__fase=f=>{fase=f};const conFondo=nueva>="1.2.2",conVisor=nueva>="1.2.3";const visor=[],temporales=new Set;globalThis.QuickLook={previewImage:async i=>{visor.push(["foto",i._a.localIdentifier])},previewURLs:async u=>{assert(temporales.has(u[0]));visor.push(["video",u[0]])}};globalThis.FileManager={remove:async p=>{temporales.delete(p)}};for(const a of lib)a.requestVideoURL=async()=>{const p="/tmp/"+a.localIdentifier+".mov";temporales.add(p);return p}
 let fallaOculta=0;const leerTexto=globalThis.Vision.recognizeText;globalThis.Vision.recognizeText=async i=>{if(fallaOculta){fallaOculta--;throw new Error("sin permiso en segundo plano")}return leerTexto(i)}
+for(const a of lib)a.requestImageData=async o=>a.cuelga?new Promise(()=>{}):(a.nube||a.soloChica||a.originalNube)&&!o.allowNetworkAccess?null:{data:{s:a.archivo??a.localIdentifier},orientation:1};globalThis.Crypto={sha256:d=>({toHexString:()=>"H"+d.s})}
 globalThis.__presented=[];const act=TR.act
 globalThis.__darPermiso="denied"
 await import("./out.mjs"); let root; await act(async()=>{root=TR.create(globalThis.__presented[0].element)})
@@ -67,6 +71,7 @@ await boton("Elegir las de esta tanda");await boton("Ninguna");assert.equal(marc
 await boton("Repetidas");await elegir("todas");let t0=Date.now();await act(async()=>{all("Button").find(b=>b.props.title==="Empezar a comparar").props.action()});for(let i=0;i<200&&!pantalla().includes("Comparar")&&!all("Button").some(b=>b.props.title==="Comparar de nuevo");i++)await espera(50)
 console.log("  ",pantalla().slice(0,330));const nM=marcas();console.log("   marcadas",nM,"ms",Date.now()-t0)
 const grupos=all("Button").filter(b=>b.props.title==="Dejar solo una").length;assert.equal(grupos,REP,"grupos repetidas "+grupos);assert.equal(nM,REP);ok("repetidas: encuentra las "+REP+" copias y ninguna captura de chat")
+if(conExactas){const cuenta=t=>pantalla().split(t).length-1;assert.equal(cuenta("✓ Exactamente iguales"),1);assert.equal(cuenta("cambia la fecha."),1);assert(cuenta("Falta comprobar si son exactas")>=1);assert(cuenta("no son el mismo archivo")>=2);assert(pantalla().includes("1 grupo es de fotos exactamente iguales (14%"));await act(async()=>{all("Button").find(b=>b.props.title.startsWith("Bajar y comprobar")).props.action()});for(let i=0;i<60&&!all("Button").some(b=>b.props.title==="Comparar de nuevo");i++)await espera(30);assert.equal(cuenta("✓ Exactamente iguales"),2);assert.equal(cuenta("Falta comprobar"),0);ok("repetidas: distingue exactas, mismo archivo con otra fecha y las que solo se ven iguales; las de iCloud, al bajarlas")}
 borradas.length=0;await boton("Borrar lo elegido");console.log("   borradas",borradas.join(),"copias",E.copia.localIdentifier,E.chica.localIdentifier,"fav",E.favCopia.localIdentifier);assert(!borradas.includes(E.favCopia.localIdentifier)&&borradas.includes("A2")&&!borradas.includes("A0")&&borradas.includes(E.copia.localIdentifier)&&borradas.includes(E.chica.localIdentifier));ok("deja la favorita y la de mayor tamaño")
 await boton("Volver");await boton("Parecidas");assert.equal(all("Button").filter(b=>b.props.title==="Dejar solo una").length,1);assert.equal(marcas(),0);ok("parecidas: junta las 4 tomas, sin marcar nada")
 await boton("Dejar solo una");assert.equal(marcas(),3);for(let i=0;i<4;i++){const c=all("ZStack").filter(z=>z.props.alignment==="bottomTrailing")[i];if(!c.findAll(x=>x.props.systemName==="checkmark.circle.fill").length){await toca(i);break}}

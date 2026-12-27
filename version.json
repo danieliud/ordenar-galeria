@@ -1,11 +1,12 @@
 {
   "formato": 1,
-  "version": "1.2.3",
+  "version": "1.2.4",
   "fecha": "2026-12-27",
-  "archivo": "app/1.2.3.tsx",
-  "sha256": "2b18032003dd1f58ec6cef5368d09f6e439684c4e66a1dbe8eaca31ac9d876bc",
-  "bytes": 69990,
+  "archivo": "app/1.2.4.tsx",
+  "sha256": "d22e904e84a67564c1dfe127731661f3cf8c7f59cfd49389747102f19bd9c391",
+  "bytes": 77630,
   "cambios": [
+    "Repetidas dice cuáles son exactamente iguales (mismo archivo y mismos datos), para que sepas que da lo mismo cuál borrar.",
     "Con dos toques rápidos se abre la foto, y la lupa es más grande.",
     "La foto abierta se agranda con dos dedos.",
     "Los videos se pueden ver.",
