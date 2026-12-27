@@ -1,11 +1,12 @@
 {
   "formato": 1,
-  "version": "1.2.5",
+  "version": "1.3.0",
   "fecha": "2026-12-27",
-  "archivo": "app/1.2.5.tsx",
-  "sha256": "274d650239269bfbbec34b64178cc66587620dccb09de00df40fb23aaa792cf2",
-  "bytes": 77854,
+  "archivo": "app/1.3.0.tsx",
+  "sha256": "91c3d573f8d73d32040745af2f207ac2f73e3d6d47af25f0a3bbea8ac683bcae",
+  "bytes": 95313,
   "cambios": [
+    "Nuevo: Personas y cosas. Encuentra fotos con gente, animales, autos, comida y otras cosas, y las buscás por palabra. La primera vez baja unos 6 MB. Todo se mira en tu iPhone.",
     "Ya no sale el cartel que pide comprar Scripting PRO.",
     "Repetidas dice cuáles son exactamente iguales (mismo archivo y mismos datos), para que sepas que da lo mismo cuál borrar.",
     "Con dos toques rápidos se abre la foto, y la lupa es más grande.",

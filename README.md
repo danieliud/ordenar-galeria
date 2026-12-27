@@ -18,6 +18,7 @@ App para iPhone que encuentra capturas viejas, fotos repetidas o parecidas y vid
 | `version.json` | Cuál es la última versión, qué cambia y la huella de su archivo. |
 | `app/` | El código de cada versión publicada. |
 | `version-1.1/` | La versión de un solo archivo, sin actualizaciones. |
+| `reconocedor/` | Los archivos que reconocen personas y cosas, con su origen y sus licencias. |
 | `pruebas/` | La simulación. |
 
 El arranque lee `version.json` y `app/` desde la rama `main`, sin cuenta ni clave. Por eso las actualizaciones funcionan solo si el repositorio es público.

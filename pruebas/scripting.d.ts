@@ -1,9 +1,9 @@
 // Tipos escritos a mano a partir de la documentación oficial (diciembre 2026)
 declare type PHAssetMediaSubtype = "photoPanorama"|"photoHDR"|"photoScreenshot"|"photoLive"|"photoDepthEffect"|"videoStreamed"|"videoHighFrameRate"|"videoTimelapse"
-declare class Data { toUint8Array(): Uint8Array | null; toHexString():string; static fromRawString(s:string,e?:string):Data|null }
+declare class Data { toUint8Array(): Uint8Array | null; toHexString():string; toBase64String():string; toRawString(e?:string):string|null; static fromRawString(s:string,e?:string):Data|null }
 declare namespace Crypto { function sha256(d:Data):Data }
-declare namespace FileManager { function remove(p:string):Promise<void>; function exists(p:string):Promise<boolean>; function readAsString(p:string,e?:string):Promise<string>; function writeAsString(p:string,c:string,e?:string):Promise<void> }
-declare function fetch(u:string,o?:{timeout?:number}):Promise<{ok:boolean;status:number;json():Promise<any>;text():Promise<string>}>
+declare namespace FileManager { const documentsDirectory:string; function createDirectory(p:string,r?:boolean):Promise<void>; function readAsData(p:string):Promise<Data>; function writeAsData(p:string,d:Data):Promise<void>; function remove(p:string):Promise<void>; function exists(p:string):Promise<boolean>; function readAsString(p:string,e?:string):Promise<string>; function writeAsString(p:string,c:string,e?:string):Promise<void> }
+declare function fetch(u:string,o?:{timeout?:number}):Promise<{ok:boolean;status:number;json():Promise<any>;data():Promise<Data>;text():Promise<string>}>
 declare class UIImage { width:number; height:number; getPixelData(): {data:Data;width:number;height:number}|null }
 declare interface PHAsset { localIdentifier:string; mediaType:"image"|"video"|"audio"|"unknown"; mediaSubtypes:PHAssetMediaSubtype[]; pixelWidth:number; pixelHeight:number; creationDate:number|null; modificationDate:number|null; duration:number; isFavorite:boolean; isHidden:boolean; location:{latitude:number;longitude:number}|null; sourceType:"userLibrary"|"cloudShared"|"itunesSynced"|"unknown";
  requestImage(o?:{targetWidth?:number;targetHeight?:number;contentMode?:"aspectFit"|"aspectFill";deliveryMode?:"opportunistic"|"highQualityFormat"|"fastFormat";version?:"current"|"original"|"unadjusted";allowNetworkAccess?:boolean}):Promise<UIImage|null>; requestImageData(o?:{version?:"current"|"original"|"unadjusted";allowNetworkAccess?:boolean}):Promise<{data:Data;orientation:number}|null>; requestVideoURL(o?:{version?:"current"|"original"|"unadjusted";allowNetworkAccess?:boolean}):Promise<string|null> }
@@ -28,6 +28,7 @@ declare namespace Vision { function recognizeText(i:UIImage,o?:{recognitionLevel
 declare const console:{log(...a:any[]):void;error(...a:any[]):void}
 declare function setTimeout(f:()=>void,ms:number):number
 declare function clearTimeout(id: number): void
+declare class WebViewController { constructor(o?:{ephemeral?:boolean}); setSettings(s:{inactiveSchedulingPolicy?:"suspend"|"throttle"|"none"}):Promise<void>; loadHTML(h:string,b?:string):Promise<boolean>; evaluateJavaScript<T=any>(s:string):Promise<T>; dispose():void }
 declare namespace JSX { interface Element { __node:true } interface ElementChildrenAttribute { children:{} } interface IntrinsicAttributes { key?:string|number } interface IntrinsicElements {} }
 declare module "scripting" {
  const AppEvents:{scenePhase:{addListener(f:(p:"active"|"inactive"|"background")=>void):void;removeListener(f:(p:"active"|"inactive"|"background")=>void):void}}
