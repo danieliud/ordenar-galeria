@@ -1,13 +1,15 @@
 {
   "formato": 1,
-  "version": "1.2.2",
+  "version": "1.2.3",
   "fecha": "2026-12-27",
-  "archivo": "app/1.2.2.tsx",
-  "sha256": "e051597bc2ce62282b8feab752c348ed051e4ccb4fed038838b72d47a00612b1",
-  "bytes": 68821,
+  "archivo": "app/1.2.3.tsx",
+  "sha256": "2b18032003dd1f58ec6cef5368d09f6e439684c4e66a1dbe8eaca31ac9d876bc",
+  "bytes": 69990,
   "cambios": [
-    "Mientras compara o lee, la pantalla no se apaga sola.",
-    "También intenta seguir si usás otra app o apagás la pantalla. Si el iPhone la pausa, retoma cuando volvés.",
+    "Con dos toques rápidos se abre la foto, y la lupa es más grande.",
+    "La foto abierta se agranda con dos dedos.",
+    "Los videos se pueden ver.",
+    "Mientras compara o lee, la pantalla no se apaga sola, y la app intenta seguir si usás otra o apagás la pantalla.",
     "Cambié cómo se cargan las miniaturas, para que no queden vacías.",
     "Repetidas y Papeles pueden bajar las fotos que están solo en iCloud."
   ]

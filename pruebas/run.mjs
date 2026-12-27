@@ -38,7 +38,7 @@ const st={};globalThis.Storage={set:(k,v)=>{st[k]=v;return true},get:k=>st[k]??n
 globalThis.Location={reverseGeocode:async o=>[{locality:o.latitude<-40?"San Carlos de Bariloche":"Buenos Aires"}]}
 globalThis.Vision={recognizeText:async i=>({text:i._a.texto??"hola",candidates:[]})}
 const luz=[];let guarda=0;Object.assign(globalThis.Device,{setWakeLockEnabled:v=>luz.push(v)});globalThis.BackgroundKeeper={keepAlive:async()=>{guarda++;return true},stopKeepAlive:async()=>{guarda=0}}
-let fase;globalThis.__fase=f=>{fase=f};const conFondo=nueva==="1.2.2"
+let fase;globalThis.__fase=f=>{fase=f};const conFondo=nueva>="1.2.2",conVisor=nueva>="1.2.3";const visor=[],temporales=new Set;globalThis.QuickLook={previewImage:async i=>{visor.push(["foto",i._a.localIdentifier])},previewURLs:async u=>{assert(temporales.has(u[0]));visor.push(["video",u[0]])}};globalThis.FileManager={remove:async p=>{temporales.delete(p)}};for(const a of lib)a.requestVideoURL=async()=>{const p="/tmp/"+a.localIdentifier+".mov";temporales.add(p);return p}
 let fallaOculta=0;const leerTexto=globalThis.Vision.recognizeText;globalThis.Vision.recognizeText=async i=>{if(fallaOculta){fallaOculta--;throw new Error("sin permiso en segundo plano")}return leerTexto(i)}
 globalThis.__presented=[];const act=TR.act
 globalThis.__darPermiso="denied"
@@ -59,6 +59,7 @@ perm="authorized";globalThis.__fallas=0;await boton("Actualizar");assert(pantall
 assert(!pantalla().includes("NaN"))
 await boton("Capturas viejas");console.log("  ",pantalla().slice(0,130));assert.equal(marcas(),0);ok("capturas: nada marcado de entrada")
 assert(all("Button").find(b=>b.props.title==="Borrar lo elegido").props.disabled);ok("borrar está apagado sin elegir")
+if(conVisor){await toca(0);assert.equal(visor.length,0);await toca(0);await espera(50);assert.equal(visor.length,1);assert.equal(marcas(),0);await toca(0);await espera(450);await toca(0);assert.equal(visor.length,1);assert.equal(marcas(),0);const lupa=all("Button").filter(b=>b.findAll(x=>x.props?.systemName==="plus.magnifyingglass").length)[1];await act(async()=>{lupa.props.action();lupa.props.action()});await espera(50);assert.equal(visor.length,2);assert.equal(marcas(),0);await espera(450);ok("doble toque y lupa: abren la foto una sola vez y no cambian lo elegido; dos toques lentos no abren")}
 await toca(0);await toca(1);assert.equal(marcas(),2);resp=[false];await boton("Borrar lo elegido");assert.equal(pidioIOS,0);assert.equal(borradas.length,0);ok("cancelar en la app: no borra ni llama a iOS")
 respuestaIOS=false;await boton("Borrar lo elegido");assert.equal(pidioIOS,1);assert.equal(borradas.length,0);assert.equal(marcas(),2);ok("cancelar en iOS: no borra y conserva lo elegido")
 respuestaIOS=true;const antes=lib.length;await boton("Borrar lo elegido");assert.equal(borradas.length,2);assert.equal(lib.length,antes-2);ok("confirmar: borra exactamente las 2 elegidas")
@@ -70,7 +71,8 @@ borradas.length=0;await boton("Borrar lo elegido");console.log("   borradas",bor
 await boton("Volver");await boton("Parecidas");assert.equal(all("Button").filter(b=>b.props.title==="Dejar solo una").length,1);assert.equal(marcas(),0);ok("parecidas: junta las 4 tomas, sin marcar nada")
 await boton("Dejar solo una");assert.equal(marcas(),3);for(let i=0;i<4;i++){const c=all("ZStack").filter(z=>z.props.alignment==="bottomTrailing")[i];if(!c.findAll(x=>x.props.systemName==="checkmark.circle.fill").length){await toca(i);break}}
 dialogos.length=0;resp=[false];await boton("Borrar lo elegido");assert(dialogos[0][1].message.includes("no queda ninguna copia"));ok("avisa si elegís todo el grupo")
-await boton("Volver");await boton("Videos pesados");console.log("  ",pantalla().slice(0,200));await toca(0);assert(pantalla().includes("50%"));await boton("Volver")
+await boton("Volver");await boton("Videos pesados");console.log("  ",pantalla().slice(0,200));if(conVisor){visor.length=0;const p=all("Button").filter(b=>b.findAll(x=>x.props?.systemName==="play.fill").length);assert.equal(p.length,3);await act(async()=>p[0].props.action());await espera(50);assert.equal(visor[0][0],"video");assert.equal(temporales.size,0);ok("videos: se ven y la copia temporal se borra")}
+await toca(0);assert(pantalla().includes("50%"));await boton("Volver")
 await boton("Por fecha");console.log("  ",pantalla().slice(0,160));await act(async()=>all("HStack").filter(x=>x.props.onTapGesture)[0].props.onTapGesture());resp=[];await act(async()=>{await all("Button").find(b=>b.props.title.startsWith("Armar")).props.action()});await espera(80);assert.equal(albumes.length,1);console.log("   álbum:",albumes[0].title,albumes[0].it.length);const n1=albumes[0].it.length
 await act(async()=>all("HStack").filter(x=>x.props.onTapGesture)[0].props.onTapGesture());await act(async()=>{await all("Button").find(b=>b.props.title.startsWith("Armar")).props.action()});await espera(80);assert.equal(albumes.length,1);assert.equal(albumes[0].it.length,n1);ok("álbum por fecha: repetirlo no duplica álbum ni fotos");await boton("Volver")
 await boton("Por lugar");await espera(80);console.log("  ",pantalla().slice(0,260));assert.equal(all("HStack").filter(x=>x.props.onTapGesture).length,2)

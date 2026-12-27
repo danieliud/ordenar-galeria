@@ -2,11 +2,12 @@
 declare type PHAssetMediaSubtype = "photoPanorama"|"photoHDR"|"photoScreenshot"|"photoLive"|"photoDepthEffect"|"videoStreamed"|"videoHighFrameRate"|"videoTimelapse"
 declare class Data { toUint8Array(): Uint8Array | null; toHexString():string; static fromRawString(s:string,e?:string):Data|null }
 declare namespace Crypto { function sha256(d:Data):Data }
-declare namespace FileManager { function exists(p:string):Promise<boolean>; function readAsString(p:string,e?:string):Promise<string>; function writeAsString(p:string,c:string,e?:string):Promise<void> }
+declare namespace FileManager { function remove(p:string):Promise<void>; function exists(p:string):Promise<boolean>; function readAsString(p:string,e?:string):Promise<string>; function writeAsString(p:string,c:string,e?:string):Promise<void> }
 declare function fetch(u:string,o?:{timeout?:number}):Promise<{ok:boolean;status:number;json():Promise<any>;text():Promise<string>}>
 declare class UIImage { width:number; height:number; getPixelData(): {data:Data;width:number;height:number}|null }
 declare interface PHAsset { localIdentifier:string; mediaType:"image"|"video"|"audio"|"unknown"; mediaSubtypes:PHAssetMediaSubtype[]; pixelWidth:number; pixelHeight:number; creationDate:number|null; modificationDate:number|null; duration:number; isFavorite:boolean; isHidden:boolean; location:{latitude:number;longitude:number}|null; sourceType:"userLibrary"|"cloudShared"|"itunesSynced"|"unknown";
- requestImage(o?:{targetWidth?:number;targetHeight?:number;contentMode?:"aspectFit"|"aspectFill";deliveryMode?:"opportunistic"|"highQualityFormat"|"fastFormat";version?:"current"|"original"|"unadjusted";allowNetworkAccess?:boolean}):Promise<UIImage|null> }
+ requestImage(o?:{targetWidth?:number;targetHeight?:number;contentMode?:"aspectFit"|"aspectFill";deliveryMode?:"opportunistic"|"highQualityFormat"|"fastFormat";version?:"current"|"original"|"unadjusted";allowNetworkAccess?:boolean}):Promise<UIImage|null>; requestVideoURL(o?:{version?:"current"|"original"|"unadjusted";allowNetworkAccess?:boolean}):Promise<string|null> }
+declare namespace QuickLook { function previewImage(i:UIImage,fullscreen?:boolean):Promise<void>; function previewURLs(u:string[],fullscreen?:boolean):Promise<void> }
 declare type PHFetchOptions = {mediaType?:"image"|"video"|"audio";mediaSubtypes?:PHAssetMediaSubtype[];favoritesOnly?:boolean;includeHidden?:boolean;includeAllBurstAssets?:boolean;sortBy?:"creationDate"|"modificationDate";ascending?:boolean;limit?:number;createdAfter?:number;createdBefore?:number}
 declare interface PHAssetCollection { localIdentifier:string; title:string|null; fetchAssets(o?:PHFetchOptions):Promise<PHAsset[]>; addAssets(a:PHAsset[]):Promise<boolean> }
 declare namespace Photos {
@@ -35,7 +36,7 @@ declare module "scripting" {
  type Color="systemOrange"|"systemRed"|"systemPurple"|"systemBlue"|"systemGreen"|"systemIndigo"|"secondaryLabel"|"tertiaryLabel"|"label"|"white"|"systemBackground"|"secondarySystemGroupedBackground"
  interface V { frame?:{width?:number;height?:number;alignment?:Al}|{alignment?:Al;minWidth?:number;minHeight?:number;maxWidth?:number|"infinity";maxHeight?:number|"infinity"}
   padding?:true|number|{horizontal?:number|true;vertical?:number|true;top?:number|true;bottom?:number|true;leading?:number|true;trailing?:number|true}
-  background?:Color; foregroundStyle?:Color; opacity?:number; clipped?:boolean; contentShape?:"rect"|"circle"|"capsule"; onTapGesture?:()=>void; allowsHitTesting?:boolean
+  background?:Color|`rgba(${string})`; clipShape?:"circle"|"rect"|"capsule"; tint?:Color; foregroundStyle?:Color; opacity?:number; clipped?:boolean; contentShape?:"rect"|"circle"|"capsule"; onTapGesture?:()=>void; allowsHitTesting?:boolean
   onAppear?:()=>void; onDisappear?:()=>void; disabled?:boolean; tag?:string|number
   font?:"largeTitle"|"title"|"title2"|"title3"|"headline"|"subheadline"|"body"|"callout"|"footnote"|"caption"|"caption2"|number
   multilineTextAlignment?:"center"|"leading"|"trailing"; lineLimit?:number

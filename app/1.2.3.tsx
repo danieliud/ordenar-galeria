@@ -1,0 +1,1511 @@
+// ─────────────────────────────────────────────────────────────
+//  ORDENAR MI GALERÍA · versión 1.2.3
+//  App para iPhone que corre dentro de "Scripting" (App Store).
+//  La abre index.tsx, que también busca versiones nuevas.
+//
+//  - Mira las fotos en el teléfono: no las sube a ningún lado.
+//  - Nunca borra sola: elegís, confirmás acá y confirmás en iOS.
+//  - Lo borrado queda en "Eliminado" de Fotos, para recuperarlo.
+// ─────────────────────────────────────────────────────────────
+
+import {
+  AppEvents, Button, HStack, Image, LazyVGrid, List, Navigation, NavigationStack, Picker,
+  ProgressView, ScrollView, Section, Spacer, Text, TextField, VStack, ZStack,
+  useEffect, useMemo, useRef, useState,
+} from "scripting"
+
+// ═════════════ AJUSTES QUE PODÉS CAMBIAR ═════════════
+const FOTOS_POR_TANDA = 60          // cuántas miniaturas se ven por página
+const COLUMNAS = 3                  // columnas de la grilla
+const MINUTOS_PARECIDAS = 2         // "parecidas" = sacadas con hasta esta diferencia
+const KM_MISMO_LUGAR = 25           // fotos a menos de estos km van al mismo lugar
+const MINIMO_POR_LUGAR = 5          // lugares con menos fotos no se muestran
+const LETRAS_PARA_PAPEL = 80        // desde cuántas letras una foto cuenta como papel
+
+// ═════════════ TIPOS ═════════════
+type Foto = {
+  id: string
+  asset: PHAsset
+  fecha: number
+  ancho: number
+  alto: number
+  favorita: boolean
+  captura: boolean
+  live: boolean
+  video: boolean
+  camaraLenta: boolean
+  segundos: number
+}
+type Biblioteca = { fotos: Foto[]; videos: Foto[] }
+type Huella = { bits: number[]; color: Uint8Array; lisa: boolean }
+type Grupo = { clave: string; fotos: Foto[] }
+type Analisis = { repetidas: Grupo[]; parecidas: Grupo[]; miradas: number; sinMirar: number }
+type Lugar = { clave: string; lat: number; lon: number; fotos: Foto[] }
+type Sistema = {
+  version: string
+  anterior: string | null
+  listo: () => void
+  buscar: () => Promise<void>
+  volver: () => Promise<void>
+}
+type Pantalla = "inicio" | "capturas" | "repetidas" | "parecidas" | "videos" | "fechas" | "lugares" | "papeles" | "privacidad"
+
+// ═════════════ CUENTAS (sin pantalla) ═════════════
+const DIA = 86400000
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
+
+function miles(n: number): string {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+}
+
+function porciento(parte: number, total: number): string {
+  if (total <= 0 || parte <= 0) return "0%"
+  const p = (parte / total) * 100
+  if (p < 1) return "menos del 1%"
+  if (p > 99 && parte < total) return "99%"
+  return Math.round(p) + "%"
+}
+
+function cuantas(n: number, una: string, varias: string): string {
+  return miles(n) + " " + (n === 1 ? una : varias)
+}
+
+function fechaCorta(ms: number): string {
+  if (!ms) return "sin fecha"
+  const d = new Date(ms)
+  return d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear()
+}
+
+function duracion(seg: number): string {
+  const s = Math.round(seg)
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const r = s % 60
+  const dos = (n: number) => (n < 10 ? "0" + n : String(n))
+  return h > 0 ? h + ":" + dos(m) + ":" + dos(r) : m + ":" + dos(r)
+}
+
+// iOS no le dice a la app cuánto pesa cada video: se estima con duración y resolución.
+function megasEstimados(f: Foto): number {
+  const lado = Math.min(f.ancho, f.alto)
+  let porMinuto = 20
+  if (lado >= 2000) porMinuto = 170
+  else if (lado >= 1000) porMinuto = 60
+  else if (lado >= 700) porMinuto = 40
+  if (f.camaraLenta) porMinuto = porMinuto * 2.5
+  return (f.segundos / 60) * porMinuto
+}
+
+function peso(megas: number): string {
+  if (megas >= 1000) return (megas / 1000).toFixed(1).replace(".", ",") + " GB"
+  return Math.max(1, Math.round(megas)) + " MB"
+}
+
+// Achica una imagen a una cuadrícula, promediando los colores de cada cuadro.
+function achicar(px: Uint8Array, ancho: number, alto: number, cols: number, filas: number): Float32Array {
+  const out = new Float32Array(cols * filas * 3)
+  for (let fy = 0; fy < filas; fy++) {
+    const y0 = Math.floor((fy * alto) / filas)
+    const y1 = Math.max(y0 + 1, Math.floor(((fy + 1) * alto) / filas))
+    for (let cx = 0; cx < cols; cx++) {
+      const x0 = Math.floor((cx * ancho) / cols)
+      const x1 = Math.max(x0 + 1, Math.floor(((cx + 1) * ancho) / cols))
+      let r = 0, g = 0, b = 0, n = 0
+      for (let y = y0; y < y1 && y < alto; y++) {
+        for (let x = x0; x < x1 && x < ancho; x++) {
+          const i = (y * ancho + x) * 4
+          r += px[i]; g += px[i + 1]; b += px[i + 2]; n++
+        }
+      }
+      const o = (fy * cols + cx) * 3
+      if (n > 0) { out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n }
+    }
+  }
+  return out
+}
+
+function gris(c: Float32Array, i: number): number {
+  return 0.299 * c[i * 3] + 0.587 * c[i * 3 + 1] + 0.114 * c[i * 3 + 2]
+}
+
+// Huella: 64 marcas de "más claro / más oscuro" y un resumen de colores.
+function hacerHuella(px: Uint8Array, ancho: number, alto: number): Huella {
+  const g = achicar(px, ancho, alto, 9, 8)
+  const bits = [0, 0, 0, 0]
+  let min = 255, max = 0
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 8; x++) {
+      const a = gris(g, y * 9 + x)
+      const b = gris(g, y * 9 + x + 1)
+      min = Math.min(min, a, b); max = Math.max(max, a, b)
+      const n = y * 8 + x
+      if (a > b + 1) bits[n >> 4] |= 1 << (n & 15)
+    }
+  }
+  const c = achicar(px, ancho, alto, 6, 6)
+  const color = new Uint8Array(c.length)
+  for (let i = 0; i < c.length; i++) color[i] = Math.round(c[i])
+  return { bits, color, lisa: max - min < 14 }
+}
+
+function unos(n: number): number {
+  let c = 0
+  while (n) { n &= n - 1; c++ }
+  return c
+}
+
+function distinta(a: Huella, b: Huella): number {
+  return unos(a.bits[0] ^ b.bits[0]) + unos(a.bits[1] ^ b.bits[1]) + unos(a.bits[2] ^ b.bits[2]) + unos(a.bits[3] ^ b.bits[3])
+}
+
+function difColor(a: Huella, b: Huella): number {
+  let s = 0
+  for (let i = 0; i < a.color.length; i++) s += Math.abs(a.color[i] - b.color[i])
+  return s / a.color.length
+}
+
+function mismaForma(a: Foto, b: Foto): boolean {
+  if (!a.alto || !b.alto) return false
+  const ra = a.ancho / a.alto, rb = b.ancho / b.alto
+  return Math.abs(ra - rb) / Math.max(ra, rb) < 0.02
+}
+
+function juntar(n: number) {
+  const padre: number[] = []
+  for (let i = 0; i < n; i++) padre.push(i)
+  function raiz(i: number): number {
+    while (padre[i] !== i) { padre[i] = padre[padre[i]]; i = padre[i] }
+    return i
+  }
+  return {
+    raiz,
+    unir(a: number, b: number) {
+      const ra = raiz(a), rb = raiz(b)
+      if (ra !== rb) padre[Math.max(ra, rb)] = Math.min(ra, rb)
+    },
+  }
+}
+
+function armarGrupos(fotos: Foto[], raiz: (i: number) => number): Foto[][] {
+  const mapa = new Map<number, Foto[]>()
+  fotos.forEach((f, i) => {
+    const r = raiz(i)
+    const g = mapa.get(r)
+    if (g) g.push(f)
+    else mapa.set(r, [f])
+  })
+  return [...mapa.values()].filter(g => g.length > 1)
+}
+
+// Primer filtro de repetidas: rápido, solo propone. Después se comprueba de cerca.
+function candidatasRepetidas(fotos: Foto[], huellas: Map<string, Huella>): Foto[][] {
+  const con = fotos.filter(f => huellas.has(f.id))
+  const u = juntar(con.length)
+  for (let banda = 0; banda < 4; banda++) {
+    const cajas = new Map<number, number[]>()
+    con.forEach((f, i) => {
+      const k = huellas.get(f.id)!.bits[banda]
+      const c = cajas.get(k)
+      if (c) c.push(i)
+      else cajas.set(k, [i])
+    })
+    for (const caja of cajas.values()) {
+      for (let i = 0; i < caja.length; i++) {
+        // Tope para que las fotos casi lisas no hagan eterna la búsqueda.
+        for (let j = i + 1; j < caja.length && j <= i + 150; j++) {
+          const a = con[caja[i]], b = con[caja[j]]
+          if (u.raiz(caja[i]) === u.raiz(caja[j])) continue
+          const ha = huellas.get(a.id)!, hb = huellas.get(b.id)!
+          if (distinta(ha, hb) <= 3 && difColor(ha, hb) <= 6 && mismaForma(a, b)) u.unir(caja[i], caja[j])
+        }
+      }
+    }
+  }
+  // Los grupos enormes se parten, para que comprobarlos no tarde una eternidad.
+  const partes: Foto[][] = []
+  for (const g of armarGrupos(con, u.raiz)) {
+    for (let i = 0; i < g.length; i += 80) partes.push(g.slice(i, i + 80))
+  }
+  return partes.filter(g => g.length > 1)
+}
+
+// Parecidas: sacadas casi al mismo tiempo y con imagen parecida.
+function agruparParecidas(fotos: Foto[], huellas: Map<string, Huella>, fuera: Set<string>): Grupo[] {
+  const orden = fotos
+    .filter(f => huellas.has(f.id) && !f.captura && !fuera.has(f.id) && f.fecha > 0)
+    .sort((a, b) => a.fecha - b.fecha)
+  const u = juntar(orden.length)
+  for (let i = 1; i < orden.length; i++) {
+    for (let j = i - 1; j >= 0 && j >= i - 12; j--) {
+      if (orden[i].fecha - orden[j].fecha > MINUTOS_PARECIDAS * 60000) break
+      const a = huellas.get(orden[i].id)!, b = huellas.get(orden[j].id)!
+      if (distinta(a, b) <= 14 && difColor(a, b) <= 22) u.unir(i, j)
+    }
+  }
+  return armarGrupos(orden, u.raiz)
+    .map(g => ({ clave: g[0].id, fotos: g }))
+    .sort((a, b) => b.fotos.length - a.fotos.length)
+}
+
+// Cuál conviene dejar: favorita, después Live, más grande, con ubicación guardada y más vieja.
+function mejorPrimero(fotos: Foto[]): Foto[] {
+  return [...fotos].sort((a, b) =>
+    Number(b.favorita) - Number(a.favorita)
+    || Number(b.live) - Number(a.live)
+    || b.ancho * b.alto - a.ancho * a.alto
+    || Number(b.asset.location != null) - Number(a.asset.location != null)
+    || a.fecha - b.fecha)
+}
+
+type Detalle = Float32Array
+const LADO_DETALLE = 48
+
+function sonIguales(a: Detalle, b: Detalle): boolean {
+  let suma = 0, max = 0
+  const n = LADO_DETALLE * LADO_DETALLE
+  for (let i = 0; i < n; i++) {
+    const d = Math.abs(gris(a, i) - gris(b, i))
+    suma += d
+    if (d > max) max = d
+  }
+  return suma / n <= 3 && max <= 26
+}
+
+// Segundo filtro: compara de cerca cada candidata con la que se queda.
+function comprobarRepetidas(candidatas: Foto[], detalles: Map<string, Detalle>): Grupo[] {
+  let quedan = mejorPrimero(candidatas.filter(f => detalles.has(f.id)))
+  const grupos: Grupo[] = []
+  while (quedan.length > 1) {
+    const base = quedan[0]
+    const iguales = [base], resto: Foto[] = []
+    for (const f of quedan.slice(1)) {
+      if (sonIguales(detalles.get(base.id)!, detalles.get(f.id)!)) iguales.push(f)
+      else resto.push(f)
+    }
+    if (iguales.length > 1) grupos.push({ clave: base.id, fotos: iguales })
+    quedan = resto
+  }
+  return grupos
+}
+
+function kilometros(aLat: number, aLon: number, bLat: number, bLon: number): number {
+  const rad = Math.PI / 180
+  const dLat = (bLat - aLat) * rad, dLon = (bLon - aLon) * rad
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(dLon / 2) ** 2
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+
+function agruparLugares(puntos: { foto: Foto; lat: number; lon: number }[]): Lugar[] {
+  const lugares: Lugar[] = []
+  for (const p of puntos) {
+    let cerca: Lugar | null = null
+    let mejor = KM_MISMO_LUGAR
+    for (const l of lugares) {
+      const km = kilometros(l.lat, l.lon, p.lat, p.lon)
+      if (km <= mejor) { mejor = km; cerca = l }
+    }
+    if (cerca) cerca.fotos.push(p.foto)
+    else lugares.push({ clave: p.lat.toFixed(3) + "," + p.lon.toFixed(3), lat: p.lat, lon: p.lon, fotos: [p.foto] })
+  }
+  return lugares.filter(l => l.fotos.length >= MINIMO_POR_LUGAR).sort((a, b) => b.fotos.length - a.fotos.length)
+}
+
+function agruparFechas(fotos: Foto[], modo: string): { titulo: string; orden: string; fotos: Foto[] }[] {
+  const mapa = new Map<string, { titulo: string; orden: string; fotos: Foto[] }>()
+  for (const f of fotos) {
+    if (!f.fecha) continue
+    const d = new Date(f.fecha)
+    const mes = d.getMonth() + 1
+    const orden = modo === "anio" ? String(d.getFullYear()) : d.getFullYear() + "-" + (mes < 10 ? "0" + mes : mes)
+    const titulo = modo === "anio" ? "Fotos " + d.getFullYear() : MESES[mes - 1] + " " + d.getFullYear()
+    const g = mapa.get(orden)
+    if (g) g.fotos.push(f)
+    else mapa.set(orden, { titulo, orden, fotos: [f] })
+  }
+  return [...mapa.values()].sort((a, b) => (a.orden < b.orden ? 1 : -1))
+}
+
+// ═════════════ HABLAR CON FOTOS DE iOS ═════════════
+function respirar(): Promise<void> {
+  return new Promise(ok => setTimeout(() => ok(), 0))
+}
+
+// ═════════════ SEGUIR TRABAJANDO ═════════════
+let oculta = false                       // la app no está a la vista
+let sigueEnFondo = false                 // iOS dejó que siga con la pantalla apagada
+const alVolver: (() => void)[] = []
+
+function cambioDeFase(fase: string) {
+  oculta = fase === "background"
+  if (fase === "active") for (const seguir of alVolver.splice(0)) seguir()
+}
+
+// Algunas lecturas pueden fallar con la app oculta: espera a que vuelvas para reintentar.
+function hastaVolver(): Promise<void> {
+  return oculta ? new Promise(ok => { alVolver.push(() => ok()) }) : Promise.resolve()
+}
+
+// Mientras dura el trabajo, la pantalla no se apaga sola y la app pide permiso a iOS para seguir en segundo plano.
+async function sinDormir(tarea: () => Promise<void>): Promise<void> {
+  try { Device.setWakeLockEnabled(true) } catch { }
+  try {
+    const pedido = BackgroundKeeper.keepAlive().catch(() => false)
+    sigueEnFondo = await Promise.race([pedido, new Promise<boolean>(ok => setTimeout(() => ok(false), 3000))])
+  } catch { sigueEnFondo = false }
+  try { await tarea() }
+  finally {
+    sigueEnFondo = false
+    try { Device.setWakeLockEnabled(false) } catch { }
+    try { await BackgroundKeeper.stopKeepAlive() } catch { }
+  }
+}
+
+async function avisarError(donde: string, e: unknown) {
+  const texto = e instanceof Error ? e.message : String(e)
+  console.error(donde, e)
+  await Dialog.alert({
+    title: "Algo falló",
+    message: donde + "\n\n" + texto + "\n\nSacale una captura a este cartel y mandásela a quien te pasó la app.",
+    buttonLabel: "Entendido",
+  })
+}
+
+function aFoto(a: PHAsset): Foto {
+  const sub: string[] = a.mediaSubtypes ?? []
+  return {
+    id: a.localIdentifier,
+    asset: a,
+    fecha: a.creationDate ?? 0,
+    ancho: a.pixelWidth,
+    alto: a.pixelHeight,
+    favorita: a.isFavorite,
+    captura: sub.includes("photoScreenshot"),
+    live: sub.includes("photoLive"),
+    video: a.mediaType === "video",
+    camaraLenta: sub.includes("videoHighFrameRate"),
+    segundos: a.duration ?? 0,
+  }
+}
+
+function sinPermiso(): boolean {
+  const p = Photos.authorizationStatus("readWrite")
+  return p === "denied" || p === "restricted"
+}
+
+// Justo después de dar el permiso, la primera lectura puede fallar: se reintenta.
+async function leerConPaciencia(): Promise<Biblioteca> {
+  for (let intento = 0; ; intento++) {
+    try {
+      return await leerBiblioteca()
+    } catch (e) {
+      if (intento >= 3 || sinPermiso()) throw e
+      await new Promise<void>(ok => setTimeout(() => ok(), 700))
+    }
+  }
+}
+
+function esDePermiso(e: unknown): boolean {
+  const t = (e instanceof Error ? e.message : String(e)).toLowerCase()
+  return t.includes("permission") || t.includes("authoriz")
+}
+
+const RUTA_PERMISO = "Configuración > Privacidad y seguridad > Fotos > Scripting > Acceso completo"
+
+async function leerBiblioteca(): Promise<Biblioteca> {
+  const mias = (a: PHAsset) => a.sourceType !== "cloudShared" && a.sourceType !== "itunesSynced"
+  const fotos = await Photos.fetchAssets({ mediaType: "image", sortBy: "creationDate", ascending: false })
+  const videos = await Photos.fetchAssets({ mediaType: "video", sortBy: "creationDate", ascending: false })
+  return { fotos: fotos.filter(mias).map(aFoto), videos: videos.filter(mias).map(aFoto) }
+}
+
+// Pide una imagen y no espera para siempre: si tarda más que el límite, o falla, devuelve null.
+// Con red en false usa solo lo que ya está en el teléfono, sin gastar internet.
+async function pedirImagen(f: Foto, lado: number, o: {
+  modo: "fastFormat" | "highQualityFormat"; red: boolean; segundos: number; relleno?: boolean
+}, repetido = false): Promise<UIImage | null> {
+  return new Promise(ok => {
+    const inicio = Date.now()
+    const reloj = setTimeout(() => {
+      // Si pasó mucho más que el límite, el iPhone había pausado la app: se pide otra vez.
+      const pausada = Date.now() - inicio > o.segundos * 1000 + 3000
+      if (pausada && !repetido) pedirImagen(f, lado, o, true).then(ok, () => ok(null))
+      else ok(null)
+    }, o.segundos * 1000)
+    const listo = (img: UIImage | null) => { clearTimeout(reloj); ok(img) }
+    try {
+      f.asset.requestImage({
+        targetWidth: Math.round(lado), targetHeight: Math.round(lado),
+        contentMode: o.relleno ? "aspectFill" : "aspectFit",
+        deliveryMode: o.modo, allowNetworkAccess: o.red,
+      }).then(listo, () => listo(null))
+    } catch { listo(null) }
+  })
+}
+
+function aPixeles(img: UIImage | null) {
+  const d = img ? img.getPixelData() : null
+  if (!d) return null
+  const bytes = d.data.toUint8Array()
+  if (!bytes || bytes.length < d.width * d.height * 4) return null
+  return { bytes, ancho: d.width, alto: d.height }
+}
+
+// Las miniaturas se piden de a pocas, en orden, para no trabar el teléfono.
+const PEDIDOS_A_LA_VEZ = 6
+const cola: (() => Promise<void>)[] = []
+let enCurso = 0
+function encolar(tarea: () => Promise<void>) {
+  cola.push(tarea)
+  despachar()
+}
+function despachar() {
+  while (enCurso < PEDIDOS_A_LA_VEZ && cola.length > 0) {
+    const tarea = cola.shift()!
+    enCurso++
+    tarea().catch(() => { }).then(() => { enCurso--; despachar() })
+  }
+}
+
+// La única función de la app que borra. Devuelve los ids borrados.
+async function borrar(elegidas: Foto[], avisoExtra: string): Promise<string[]> {
+  if (elegidas.length === 0) return []
+  const videos = elegidas.filter(f => f.video).length
+  const que = videos === elegidas.length
+    ? cuantas(videos, "video", "videos")
+    : cuantas(elegidas.length, "foto", "fotos")
+  const favoritas = elegidas.filter(f => f.favorita).length
+  const seguro = await Dialog.confirm({
+    title: "¿Borrar " + que + "?",
+    message: (avisoExtra ? avisoExtra + "\n\n" : "")
+      + (favoritas > 0 ? "Ojo: " + (favoritas === 1 ? "1 es favorita" : miles(favoritas) + " son favoritas") + ".\n\n" : "")
+      + "Van a \"Eliminado\" en Fotos, donde quedan unos 30 días por si te arrepentís. "
+      + "Si usás Fotos en iCloud, también se van de tus otros dispositivos.\n\nDespués te va a preguntar el iPhone.",
+    cancelLabel: "Cancelar",
+    confirmLabel: "Seguir",
+  })
+  if (!seguro) return []
+  const pedidos = new Set(elegidas.map(f => f.id))
+  const encontradas = await Photos.fetchAssets([...pedidos])
+  // Control de seguridad: solo pasa lo que se eligió en pantalla.
+  const assets = encontradas.filter(a => pedidos.has(a.localIdentifier))
+  if (assets.length === 0) {
+    await Dialog.alert({ message: "Esas fotos ya no están en la galería.", buttonLabel: "Entendido" })
+    return [...pedidos]
+  }
+  const ok = await Photos.deleteAssets(assets)
+  if (!ok) {
+    await Dialog.alert({ message: "No se borró nada.", buttonLabel: "Entendido" })
+    return []
+  }
+  await Dialog.alert({
+    title: "Listo",
+    message: "Se " + (assets.length === 1 ? "borró " : "borraron ") + que + ". Para liberar el espacio ahora mismo, vacialas desde Fotos > Eliminado.",
+    buttonLabel: "Entendido",
+  })
+  return [...pedidos]
+}
+
+// Agrega fotos a un álbum. Si ya existe uno con ese nombre, usa ese. No mueve ni borra nada.
+async function guardarEnAlbum(titulo: string, fotos: Foto[]): Promise<number> {
+  const albumes = await Photos.fetchAlbums({ type: "album" })
+  const album = albumes.find(a => a.title === titulo) ?? await Photos.createAlbum(titulo)
+  if (!album) throw new Error("No se pudo crear el álbum \"" + titulo + "\".")
+  const ya = new Set((await album.fetchAssets()).map(a => a.localIdentifier))
+  const nuevas = fotos.filter(f => !ya.has(f.id)).map(f => f.asset)
+  for (let i = 0; i < nuevas.length; i += 400) {
+    const ok = await album.addAssets(nuevas.slice(i, i + 400))
+    if (!ok) throw new Error("No se pudieron agregar fotos a \"" + titulo + "\".")
+  }
+  return nuevas.length
+}
+
+// ═════════════ PIEZAS DE PANTALLA ═════════════
+function Miniatura({ foto, lado }: { foto: Foto; lado: number }) {
+  const [imagen, setImagen] = useState<UIImage | null>(null)
+  const [fallo, setFallo] = useState(false)
+
+  // Primero muestra lo que ya está en el teléfono. Si no hay nada o es muy chico, la baja de iCloud.
+  useEffect(() => {
+    let viva = true
+    const medida = lado * 2
+    setImagen(null)
+    setFallo(false)
+    encolar(async () => {
+      if (!viva) return
+      const rapida = await pedirImagen(foto, medida, { modo: "fastFormat", red: false, segundos: 5, relleno: true })
+      if (!viva) return
+      if (rapida) setImagen(rapida)
+      if (rapida && Math.min(rapida.width, rapida.height) >= lado * 1.2) return
+      encolar(async () => {
+        if (!viva) return
+        const buena = await pedirImagen(foto, medida, { modo: "highQualityFormat", red: true, segundos: 20, relleno: true })
+        if (!viva) return
+        if (buena) setImagen(buena)
+        else if (!rapida) setFallo(true)
+      })
+    })
+    return () => { viva = false }
+  }, [foto.id])
+
+  return <ZStack
+    frame={{ width: lado, height: lado }}
+    background="secondarySystemGroupedBackground"
+    clipped={true}
+  >
+    {imagen
+      ? <Image image={imagen} resizable={true} scaleToFill={true} frame={{ width: lado, height: lado }} clipped={true} />
+      : <Image systemName={fallo ? "icloud.slash" : "photo"} foregroundStyle="tertiaryLabel" />}
+  </ZStack>
+}
+
+// Abre la foto o el video en el visor del iPhone: ahí se agranda con dos dedos y el video se reproduce.
+// Se abre de a uno. "sigue" dice si la pantalla desde donde se pidió todavía está.
+let abriendoUna = false
+async function verGrande(foto: Foto, sigue: () => boolean): Promise<void> {
+  if (abriendoUna) return
+  abriendoUna = true
+  try {
+    if (foto.video) await verVideo(foto, sigue)
+    else {
+      const imagen = await pedirImagen(foto, 3000, { modo: "highQualityFormat", red: true, segundos: 60 })
+        ?? await pedirImagen(foto, 3000, { modo: "fastFormat", red: false, segundos: 5 })
+      if (!sigue()) return
+      if (imagen) await QuickLook.previewImage(imagen, true)
+      else await Dialog.alert({ title: "No se pudo abrir la foto", message: "Puede estar solo en iCloud. Fijate si tenés internet y probá de nuevo.", buttonLabel: "Entendido" })
+    }
+  } catch (e) {
+    await avisarError("Al abrir " + (foto.video ? "el video" : "la foto"), e)
+  } finally { abriendoUna = false }
+}
+
+// Scripting prepara una copia temporal del video para mostrarlo. Se borra al cerrar: el original no se toca.
+async function verVideo(foto: Foto, sigue: () => boolean): Promise<void> {
+  const copia = await foto.asset.requestVideoURL({ allowNetworkAccess: true })
+  if (!copia) {
+    if (sigue()) await Dialog.alert({ title: "No se pudo abrir el video", message: "Puede estar solo en iCloud. Fijate si tenés internet y probá de nuevo.", buttonLabel: "Entendido" })
+    return
+  }
+  try { if (sigue()) await QuickLook.previewURLs([copia], true) }
+  finally { try { await FileManager.remove(copia) } catch { } }
+}
+
+function ladoCelda(): number {
+  return Math.floor((Device.screen.width - 32 - (COLUMNAS - 1) * 4) / COLUMNAS)
+}
+
+const DOBLE_TOQUE = 400  // milisegundos entre un toque y otro
+
+function Celda({ foto, marcada, pie, alTocar }: { foto: Foto; marcada: boolean; pie?: string; alTocar: () => void }) {
+  const lado = ladoCelda()
+  const [abriendo, setAbriendo] = useState(false)
+  const ultimo = useRef(0)
+  const viva = useRef(true)
+  useEffect(() => { viva.current = true; return () => { viva.current = false } }, [])
+
+  async function abrirla() {
+    if (abriendoUna) return
+    setAbriendo(true)
+    await verGrande(foto, () => viva.current)
+    if (viva.current) setAbriendo(false)
+  }
+
+  // Cada toque elige o suelta. Con dos toques rápidos la elección queda como estaba y se abre.
+  function tocar() {
+    const ahora = Date.now()
+    const doble = ahora - ultimo.current < DOBLE_TOQUE
+    ultimo.current = doble ? 0 : ahora
+    alTocar()
+    if (doble) abrirla()
+  }
+
+  return <VStack spacing={4}>
+    <ZStack alignment="topLeading">
+      <ZStack alignment="bottomTrailing">
+        <VStack contentShape="rect" onTapGesture={tocar} opacity={marcada ? 0.55 : 1}>
+          <Miniatura foto={foto} lado={lado} />
+        </VStack>
+        <Image
+          systemName={marcada ? "checkmark.circle.fill" : "circle"}
+          font="title2"
+          foregroundStyle={marcada ? "systemRed" : "white"}
+          padding={6}
+          allowsHitTesting={false}
+        />
+      </ZStack>
+      <Button action={() => { abrirla() }} buttonStyle="plain">
+        <ZStack frame={{ width: 48, height: 48 }} contentShape="rect">
+          <ZStack frame={{ width: 36, height: 36 }} background="rgba(0, 0, 0, 0.55)" clipShape="circle">
+            {abriendo
+              ? <ProgressView progressViewStyle="circular" tint="white" />
+              : <Image systemName={foto.video ? "play.fill" : "plus.magnifyingglass"} font={18} foregroundStyle="white" />}
+          </ZStack>
+        </ZStack>
+      </Button>
+    </ZStack>
+    <Text font="caption2" foregroundStyle="secondaryLabel" lineLimit={1} frame={{ width: lado, alignment: "leading" }}>{pie ?? fechaCorta(foto.fecha)}</Text>
+  </VStack>
+}
+
+function Grilla({ fotos, marcadas, alternar, pie }: {
+  fotos: Foto[]; marcadas: Set<string>; alternar: (f: Foto) => void; pie?: (f: Foto) => string
+}) {
+  const columnas = useMemo(() => {
+    const c: { size: number; spacing: number }[] = []
+    for (let i = 0; i < COLUMNAS; i++) c.push({ size: ladoCelda(), spacing: 4 })
+    return c
+  }, [])
+  return <LazyVGrid columns={columnas} spacing={10}>
+    {fotos.map(f => <Celda key={f.id} foto={f} marcada={marcadas.has(f.id)} pie={pie ? pie(f) : undefined} alTocar={() => alternar(f)} />)}
+  </LazyVGrid>
+}
+
+function Vacio({ icono, titulo, texto }: { icono: string; titulo: string; texto: string }) {
+  return <VStack spacing={10} padding={32} frame={{ maxWidth: "infinity" }}>
+    <Image systemName={icono} font="largeTitle" foregroundStyle="systemGreen" />
+    <Text font="headline">{titulo}</Text>
+    <Text font="subheadline" foregroundStyle="secondaryLabel" multilineTextAlignment="center">{texto}</Text>
+  </VStack>
+}
+
+function Avance({ texto, hecho, total, frenar }: { texto: string; hecho: number; total: number; frenar?: () => void }) {
+  return <VStack spacing={12} padding={24} frame={{ maxWidth: "infinity" }}>
+    <Text font="headline">{texto}</Text>
+    <ProgressView value={total > 0 ? hecho / total : 0} total={1} progressViewStyle="linear" />
+    <Text font="subheadline" foregroundStyle="secondaryLabel">
+      {miles(hecho) + " de " + miles(total) + " (" + porciento(hecho, total) + ")"}
+    </Text>
+    <Text font="footnote" foregroundStyle="secondaryLabel">{sigueEnFondo
+      ? "Podés usar otra app o apagar la pantalla. Si el iPhone la pausa, sigue cuando volvés. No cierres Scripting."
+      : "La pantalla no se apaga sola. Si cambiás de app, se pausa y sigue cuando volvés. No cierres Scripting."}</Text>
+    {frenar ? <Button title="Frenar" action={frenar} buttonStyle="bordered" /> : null}
+  </VStack>
+}
+
+function BarraBorrar({ cantidad, total, unidad, ocupada, borrarAhora }: {
+  cantidad: number; total: number; unidad: string; ocupada: boolean; borrarAhora: () => void
+}) {
+  return <VStack spacing={6} padding={12} frame={{ maxWidth: "infinity" }} background="systemBackground">
+    <Text font="subheadline" foregroundStyle="secondaryLabel">
+      {cantidad === 0
+        ? "Un toque elige para borrar. Dos toques seguidos abren."
+        : "Elegiste " + miles(cantidad) + " de " + miles(total) + " " + unidad + " (" + porciento(cantidad, total) + ")"}
+    </Text>
+    <Button
+      title={ocupada ? "Un momento…" : "Borrar lo elegido"}
+      systemImage="trash"
+      role="destructive"
+      buttonStyle="borderedProminent"
+      disabled={cantidad === 0 || ocupada}
+      action={borrarAhora}
+    />
+  </VStack>
+}
+
+function usarMarcas(inicial: () => Set<string>) {
+  const [marcadas, setMarcadas] = useState<Set<string>>(inicial)
+  function alternar(f: Foto) {
+    setMarcadas(antes => {
+      const s = new Set(antes)
+      if (s.has(f.id)) s.delete(f.id)
+      else s.add(f.id)
+      return s
+    })
+  }
+  return { marcadas, setMarcadas, alternar }
+}
+
+// ═════════════ PANTALLAS ═════════════
+type PropsPantalla = {
+  biblio: Biblioteca
+  volver: () => void
+  quitar: (ids: string[]) => void
+}
+
+function Encabezado({ volver }: { volver: () => void }) {
+  return <Button title="Volver" systemImage="chevron.left" action={volver} />
+}
+
+function PantallaCapturas({ biblio, volver, quitar }: PropsPantalla) {
+  const [dias, setDias] = useState("180")
+  const [tanda, setTanda] = useState(0)
+  const [ocupada, setOcupada] = useState(false)
+  const { marcadas, setMarcadas, alternar } = usarMarcas(() => new Set())
+  const todas = biblio.fotos.filter(f => f.captura)
+  const limite = Date.now() - Number(dias) * DIA
+  const viejas = todas.filter(f => f.fecha > 0 && f.fecha < limite).sort((a, b) => a.fecha - b.fecha)
+  const paginas = Math.max(1, Math.ceil(viejas.length / FOTOS_POR_TANDA))
+  const pagina = Math.min(tanda, paginas - 1)
+  const ahora = viejas.slice(pagina * FOTOS_POR_TANDA, (pagina + 1) * FOTOS_POR_TANDA)
+  const elegidas = viejas.filter(f => marcadas.has(f.id))
+
+  async function borrarAhora() {
+    setOcupada(true)
+    try {
+      const ids = await borrar(elegidas, "")
+      if (ids.length > 0) { quitar(ids); setMarcadas(new Set()) }
+    } catch (e) { await avisarError("Al borrar capturas", e) }
+    setOcupada(false)
+  }
+
+  return <ScrollView
+    navigationTitle="Capturas viejas"
+    navigationBarTitleDisplayMode="inline"
+    toolbar={{ topBarLeading: <Encabezado volver={volver} /> }}
+    safeAreaInset={{
+      bottom: { content: <BarraBorrar cantidad={elegidas.length} total={viejas.length} unidad="capturas" ocupada={ocupada} borrarAhora={borrarAhora} /> },
+    }}
+  >
+    <VStack spacing={12} padding={16}>
+      <Picker title="De hace más de" value={dias} onChanged={(v: string) => { setDias(v); setTanda(0); setMarcadas(new Set()) }} pickerStyle="segmented">
+        <Text tag="30">1 mes</Text>
+        <Text tag="90">3 meses</Text>
+        <Text tag="180">6 meses</Text>
+        <Text tag="365">1 año</Text>
+      </Picker>
+      <Text font="subheadline" foregroundStyle="secondaryLabel">
+        {miles(viejas.length) + " de tus " + miles(todas.length) + " capturas son más viejas que eso (" + porciento(viejas.length, todas.length) + ")."}
+      </Text>
+      {viejas.length === 0
+        ? <Vacio icono="checkmark.circle" titulo="No hay capturas viejas" texto="Probá con un plazo más corto." />
+        : <VStack spacing={12}>
+          <HStack>
+            <Button title="Elegir las de esta tanda" action={() => setMarcadas(new Set([...marcadas, ...ahora.map(f => f.id)]))} />
+            <Spacer />
+            <Button title="Ninguna" action={() => setMarcadas(new Set())} />
+          </HStack>
+          <Grilla key={"tanda" + pagina} fotos={ahora} marcadas={marcadas} alternar={alternar} />
+          {paginas > 1
+            ? <HStack>
+              <Button title="Anterior" disabled={pagina === 0} action={() => setTanda(pagina - 1)} />
+              <Spacer />
+              <Text font="footnote">{"Tanda " + (pagina + 1) + " de " + paginas}</Text>
+              <Spacer />
+              <Button title="Siguiente" disabled={pagina >= paginas - 1} action={() => setTanda(pagina + 1)} />
+            </HStack>
+            : null}
+        </VStack>}
+    </VStack>
+  </ScrollView>
+}
+
+function PantallaVideos({ biblio, volver, quitar }: PropsPantalla) {
+  const [tanda, setTanda] = useState(0)
+  const [ocupada, setOcupada] = useState(false)
+  const { marcadas, setMarcadas, alternar } = usarMarcas(() => new Set())
+  const orden = [...biblio.videos].sort((a, b) => megasEstimados(b) - megasEstimados(a))
+  const total = orden.reduce((s, f) => s + megasEstimados(f), 0)
+  const elegidas = orden.filter(f => marcadas.has(f.id))
+  const elegidoMB = elegidas.reduce((s, f) => s + megasEstimados(f), 0)
+  const paginas = Math.max(1, Math.ceil(orden.length / FOTOS_POR_TANDA))
+  const pagina = Math.min(tanda, paginas - 1)
+
+  async function borrarAhora() {
+    setOcupada(true)
+    try {
+      const ids = await borrar(elegidas, "Ocupan unos " + peso(elegidoMB) + " (estimado).")
+      if (ids.length > 0) { quitar(ids); setMarcadas(new Set()) }
+    } catch (e) { await avisarError("Al borrar videos", e) }
+    setOcupada(false)
+  }
+
+  return <ScrollView
+    navigationTitle="Videos pesados"
+    navigationBarTitleDisplayMode="inline"
+    toolbar={{ topBarLeading: <Encabezado volver={volver} /> }}
+    safeAreaInset={{
+      bottom: { content: <BarraBorrar cantidad={elegidas.length} total={orden.length} unidad="videos" ocupada={ocupada} borrarAhora={borrarAhora} /> },
+    }}
+  >
+    <VStack spacing={12} padding={16}>
+      <Text font="subheadline" foregroundStyle="secondaryLabel">
+        {"Primero los que más ocupan. El peso es estimado, por duración y calidad."
+          + (elegidas.length > 0 ? " Lo elegido: unos " + peso(elegidoMB) + " (" + porciento(elegidoMB, total) + " de tus videos)." : "")}
+      </Text>
+      {orden.length === 0
+        ? <Vacio icono="video.slash" titulo="No hay videos" texto="No encontré videos en tu galería." />
+        : <Grilla key={"tanda" + pagina} fotos={orden.slice(pagina * FOTOS_POR_TANDA, (pagina + 1) * FOTOS_POR_TANDA)} marcadas={marcadas} alternar={alternar}
+          pie={f => duracion(f.segundos) + " · " + peso(megasEstimados(f))} />}
+      {paginas > 1
+        ? <HStack>
+          <Button title="Anterior" disabled={pagina === 0} action={() => setTanda(pagina - 1)} />
+          <Spacer />
+          <Text font="footnote">{"Tanda " + (pagina + 1) + " de " + paginas}</Text>
+          <Spacer />
+          <Button title="Siguiente" disabled={pagina >= paginas - 1} action={() => setTanda(pagina + 1)} />
+        </HStack>
+        : null}
+    </VStack>
+  </ScrollView>
+}
+
+function PantallaGrupos({ biblio, volver, quitar, limitado, tipo, analisis, setAnalisis }: PropsPantalla & {
+  limitado: boolean; tipo: "repetidas" | "parecidas"; analisis: Analisis | null; setAnalisis: (a: Analisis | null) => void
+}) {
+  const esRepetidas = tipo === "repetidas"
+  const grupos = analisis ? analisis[tipo] : []
+  // En repetidas vienen marcadas las copias (nunca la que se queda, ni favoritas, ni capturas).
+  function sugeridas(gs: Grupo[]): Set<string> {
+    const s = new Set<string>()
+    if (esRepetidas) for (const g of gs) for (const f of g.fotos.slice(1)) if (!f.favorita && !f.captura) s.add(f.id)
+    return s
+  }
+  const { marcadas, setMarcadas, alternar } = usarMarcas(() => sugeridas(grupos))
+  const [alcance, setAlcance] = useState("1000")
+  const [paso, setPaso] = useState<{ texto: string; hecho: number; total: number } | null>(null)
+  const [ocupada, setOcupada] = useState(false)
+  const [tanda, setTanda] = useState(0)
+  const seguir = useRef(true)
+  useEffect(() => () => { seguir.current = false }, [])
+
+  const visibles = grupos.reduce((n, g) => n + g.fotos.length, 0)
+  const elegidas: Foto[] = []
+  let completos = 0
+  for (const g of grupos) {
+    const m = g.fotos.filter(f => marcadas.has(f.id))
+    elegidas.push(...m)
+    if (m.length === g.fotos.length) completos++
+  }
+  const porTanda = 15
+  const paginas = Math.max(1, Math.ceil(grupos.length / porTanda))
+  const pagina = Math.min(tanda, paginas - 1)
+
+  async function analizar() {
+    seguir.current = true
+    const lista = alcance === "todas" ? biblio.fotos : biblio.fotos.slice(0, Number(alcance))
+    const huellas = new Map<string, Huella>()
+    let sinMirar = 0, miradas = 0
+    try {
+      setPaso({ texto: "Mirando tus fotos", hecho: 0, total: lista.length })
+      for (let i = 0; i < lista.length && seguir.current; i += 6) {
+        const lote = lista.slice(i, i + 6)
+        await Promise.all(lote.map(async f => {
+          let p = null
+          try { p = aPixeles(await pedirImagen(f, 72, { modo: "fastFormat", red: false, segundos: 8 })) } catch { p = null }
+          if (p) huellas.set(f.id, hacerHuella(p.bytes, p.ancho, p.alto))
+          else sinMirar++
+        }))
+        miradas += lote.length
+        if (i % 30 === 0) { setPaso({ texto: "Mirando tus fotos", hecho: miradas, total: lista.length }); await respirar() }
+      }
+      const miradasDeVerdad = lista.slice(0, miradas)
+      const candidatas = candidatasRepetidas(miradasDeVerdad, huellas)
+      const repetidas: Grupo[] = []
+      seguir.current = true
+      for (let i = 0; i < candidatas.length && seguir.current; i++) {
+        setPaso({ texto: "Comprobando repetidas", hecho: i, total: candidatas.length })
+        const detalles = new Map<string, Detalle>()
+        for (const f of candidatas[i]) {
+          let p = null
+          try {
+            const local = await pedirImagen(f, 384, { modo: "highQualityFormat", red: false, segundos: 8 })
+            p = aPixeles(local ?? await pedirImagen(f, 384, { modo: "highQualityFormat", red: true, segundos: 20 }))
+          } catch { p = null }
+          if (p) detalles.set(f.id, achicar(p.bytes, p.ancho, p.alto, LADO_DETALLE, LADO_DETALLE))
+          else sinMirar++
+        }
+        repetidas.push(...comprobarRepetidas(candidatas[i], detalles))
+      }
+      const copias = new Set<string>()
+      for (const g of repetidas) for (const f of g.fotos.slice(1)) copias.add(f.id)
+      const parecidas = agruparParecidas(miradasDeVerdad, huellas, copias)
+      setAnalisis({ repetidas, parecidas, miradas, sinMirar })
+      setMarcadas(sugeridas(repetidas))
+      setTanda(0)
+    } catch (e) { await avisarError("Al comparar fotos", e) }
+    setPaso(null)
+  }
+
+  async function borrarAhora() {
+    setOcupada(true)
+    try {
+      const aviso = completos > 0
+        ? "Ojo: en " + cuantas(completos, "grupo", "grupos") + " elegiste todas y no queda ninguna copia."
+        : ""
+      const ids = await borrar(elegidas, aviso)
+      if (ids.length > 0) { quitar(ids); setMarcadas(new Set()) }
+    } catch (e) { await avisarError("Al borrar " + tipo, e) }
+    setOcupada(false)
+  }
+
+  const cuerpo = paso
+    ? <Avance texto={paso.texto} hecho={paso.hecho} total={paso.total} frenar={() => { seguir.current = false }} />
+    : !analisis
+      ? <VStack spacing={14}>
+        <Text>
+          {esRepetidas
+            ? "Compara tus fotos y junta las que se ven iguales, aunque una pese menos."
+            : "Junta las fotos sacadas casi en el mismo momento y que se parecen, para que te quedes con la mejor."}
+        </Text>
+        <Picker title="Cuántas mirar" value={alcance} onChanged={setAlcance} pickerStyle="segmented">
+          <Text tag="300">300</Text>
+          <Text tag="1000">1.000</Text>
+          <Text tag="5000">5.000</Text>
+          <Text tag="todas">Todas</Text>
+        </Picker>
+        <Text font="footnote" foregroundStyle="secondaryLabel">
+          {"Empieza por las más nuevas. Tenés " + miles(biblio.fotos.length) + " fotos. La primera vez conviene probar con 300. Si dos fotos parecen iguales y alguna está solo en iCloud, la baja para comprobarlo."}
+        </Text>
+        <Button title="Empezar a comparar" systemImage="magnifyingglass" buttonStyle="borderedProminent" action={() => { sinDormir(analizar) }} />
+      </VStack>
+      : <VStack spacing={14}>
+        <Text font="subheadline" foregroundStyle="secondaryLabel">
+          {cuantas(grupos.length, "grupo", "grupos") + ": " + miles(visibles) + " de las " + miles(analisis.miradas) + " fotos que miré (" + porciento(visibles, analisis.miradas) + ")."
+            + (analisis.sinMirar > 0 ? " No pude mirar " + miles(analisis.sinMirar) + " (" + porciento(analisis.sinMirar, analisis.miradas) + "), quizás porque están solo en iCloud." : "")
+            + (esRepetidas && grupos.length > 0 ? " La primera de cada grupo es la que sugiero dejar; las copias ya vienen marcadas." : "")}
+        </Text>
+        <Button title="Comparar de nuevo" action={() => setAnalisis(null)} />
+        {grupos.length === 0
+          ? <Vacio icono="checkmark.circle" titulo={"No encontré " + tipo} texto={limitado ? "Miré solo las fotos que me permitiste ver. Para comparar todas: " + RUTA_PERMISO + "." : "Podés comparar de nuevo con más fotos."} />
+          : null}
+        {grupos.slice(pagina * porTanda, (pagina + 1) * porTanda).map(g =>
+          <VStack key={g.clave} spacing={6}>
+            <HStack>
+              <Text font="headline">{fechaCorta(g.fotos[0].fecha) + " · " + g.fotos.length + " fotos"}</Text>
+              <Spacer />
+              <Button title="Dejar solo una" action={() => {
+                const s = new Set(marcadas)
+                const queda = mejorPrimero(g.fotos)[0].id
+                for (const f of g.fotos) if (f.id === queda) s.delete(f.id); else s.add(f.id)
+                setMarcadas(s)
+              }} />
+            </HStack>
+            <Grilla fotos={g.fotos} marcadas={marcadas} alternar={alternar}
+              pie={f => (f.favorita ? "♥ " : "") + f.ancho + "×" + f.alto} />
+          </VStack>)}
+        {paginas > 1
+          ? <HStack>
+            <Button title="Anterior" disabled={pagina === 0} action={() => setTanda(pagina - 1)} />
+            <Spacer />
+            <Text font="footnote">{"Tanda " + (pagina + 1) + " de " + paginas}</Text>
+            <Spacer />
+            <Button title="Siguiente" disabled={pagina >= paginas - 1} action={() => setTanda(pagina + 1)} />
+          </HStack>
+          : null}
+      </VStack>
+
+  return <ScrollView
+    navigationTitle={esRepetidas ? "Fotos repetidas" : "Fotos parecidas"}
+    navigationBarTitleDisplayMode="inline"
+    toolbar={{ topBarLeading: <Encabezado volver={volver} /> }}
+    safeAreaInset={analisis && !paso && grupos.length > 0 ? {
+      bottom: { content: <BarraBorrar cantidad={elegidas.length} total={visibles} unidad="fotos" ocupada={ocupada} borrarAhora={borrarAhora} /> },
+    } : undefined}
+  >
+    <VStack padding={16}>{cuerpo}</VStack>
+  </ScrollView>
+}
+
+function FilaElegir({ titulo, detalle, marcada, alTocar, foto, renombrar }: {
+  titulo: string; detalle: string; marcada: boolean; alTocar: () => void; foto?: Foto; renombrar?: () => void
+}) {
+  return <HStack spacing={12}>
+    <HStack spacing={12} contentShape="rect" onTapGesture={alTocar} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+      <Image systemName={marcada ? "checkmark.circle.fill" : "circle"} foregroundStyle={marcada ? "systemBlue" : "tertiaryLabel"} />
+      {foto ? <Miniatura foto={foto} lado={48} /> : null}
+      <VStack alignment="leading" spacing={2}>
+        <Text>{titulo}</Text>
+        <Text font="footnote" foregroundStyle="secondaryLabel">{detalle}</Text>
+      </VStack>
+      <Spacer />
+    </HStack>
+    {renombrar
+      ? <Button action={renombrar} buttonStyle="borderless"><Image systemName="pencil" foregroundStyle="systemBlue" /></Button>
+      : null}
+  </HStack>
+}
+
+async function crearVarios(lista: { titulo: string; fotos: Foto[] }[], avisar: (hecho: number) => void): Promise<void> {
+  let nuevas = 0
+  for (let i = 0; i < lista.length; i++) {
+    nuevas += await guardarEnAlbum(lista[i].titulo, lista[i].fotos)
+    avisar(i + 1)
+  }
+  await Dialog.alert({
+    title: "Listo",
+    message: cuantas(lista.length, "álbum armado", "álbumes armados") + ", con " + cuantas(nuevas, "foto agregada", "fotos agregadas") + ". Los ves en Fotos > Álbumes. Las fotos siguen también en tu galería.",
+    buttonLabel: "Entendido",
+  })
+}
+
+function PantallaFechas({ biblio, volver }: PropsPantalla) {
+  const [modo, setModo] = useState("mes")
+  const [elegidos, setElegidos] = useState<string[]>([])
+  const [hecho, setHecho] = useState<number | null>(null)
+  const sinCapturas = useMemo(() => biblio.fotos.filter(f => !f.captura), [biblio])
+  const grupos = useMemo(() => agruparFechas(sinCapturas, modo), [sinCapturas, modo])
+
+  async function crear() {
+    const lista = grupos.filter(g => elegidos.includes(g.orden))
+    const ok = await Dialog.confirm({
+      title: "¿Armar " + cuantas(lista.length, "álbum", "álbumes") + "?",
+      message: "Se crean en la app Fotos. No se mueve ni se borra ninguna foto.",
+      cancelLabel: "Cancelar", confirmLabel: "Armar",
+    })
+    if (!ok) return
+    setHecho(0)
+    try { await crearVarios(lista, setHecho); setElegidos([]) }
+    catch (e) { await avisarError("Al armar álbumes por fecha", e) }
+    setHecho(null)
+  }
+
+  return <List
+    navigationTitle="Álbumes por fecha"
+    navigationBarTitleDisplayMode="inline"
+    toolbar={{ topBarLeading: <Encabezado volver={volver} /> }}
+  >
+    <Section footer={<Text>Las capturas de pantalla no se incluyen.</Text>}>
+      <Picker title="Un álbum por" value={modo} onChanged={(v: string) => { setModo(v); setElegidos([]) }} pickerStyle="segmented">
+        <Text tag="mes">Mes</Text>
+        <Text tag="anio">Año</Text>
+      </Picker>
+      {hecho !== null
+        ? <Text>{"Armando: " + hecho + " de " + elegidos.length + " (" + porciento(hecho, elegidos.length) + ")"}</Text>
+        : <Button title={elegidos.length === 0 ? "Elegí abajo qué álbumes querés" : "Armar " + cuantas(elegidos.length, "álbum", "álbumes")}
+          disabled={elegidos.length === 0} action={() => { crear() }} />}
+    </Section>
+    <Section>
+      {grupos.map(g => <FilaElegir
+        key={g.orden}
+        titulo={g.titulo}
+        detalle={cuantas(g.fotos.length, "foto", "fotos") + " (" + porciento(g.fotos.length, sinCapturas.length) + ")"}
+        marcada={elegidos.includes(g.orden)}
+        alTocar={() => setElegidos(e => e.includes(g.orden) ? e.filter(x => x !== g.orden) : [...e, g.orden])}
+      />)}
+    </Section>
+  </List>
+}
+
+function PantallaLugares({ biblio, volver }: PropsPantalla) {
+  const [lugares, setLugares] = useState<Lugar[] | null>(null)
+  const [conLugar, setConLugar] = useState(0)
+  const [nombres, setNombres] = useState<Record<string, string>>({})
+  const [elegidos, setElegidos] = useState<string[]>([])
+  const [estado, setEstado] = useState("")
+  const sigue = useRef(true)
+
+  useEffect(() => {
+    sigue.current = true
+    async function buscar() {
+      try {
+        await respirar()
+        const puntos: { foto: Foto; lat: number; lon: number }[] = []
+        for (let i = 0; i < biblio.fotos.length && sigue.current; i++) {
+          const f = biblio.fotos[i]
+          const l = f.asset.location
+          if (l && !f.captura) puntos.push({ foto: f, lat: l.latitude, lon: l.longitude })
+          if (i % 500 === 499) await respirar()
+        }
+        if (!sigue.current) return
+        setConLugar(puntos.length)
+        setLugares(agruparLugares(puntos))
+      } catch (e) { await avisarError("Al buscar lugares", e); setLugares([]) }
+    }
+    buscar()
+    return () => { sigue.current = false }
+  }, [])
+
+  async function ponerNombre(l: Lugar): Promise<void> {
+    const n = await Dialog.prompt({
+      title: "¿Qué lugar es?", message: "Ese va a ser el nombre del álbum.",
+      defaultValue: nombres[l.clave] ?? "", placeholder: "Por ejemplo: Bariloche",
+      cancelLabel: "Cancelar", confirmLabel: "Guardar",
+    })
+    if (n && n.trim()) setNombres(x => ({ ...x, [l.clave]: n.trim() }))
+  }
+
+  async function buscarNombres() {
+    if (!lugares) return
+    const ok = await Dialog.confirm({
+      title: "¿Buscar los nombres?",
+      message: "Para saber cómo se llama cada zona, el iPhone le pregunta al servicio de mapas de Apple. Se manda la ubicación aproximada de cada zona, nunca las fotos. Si preferís no hacerlo, ponele nombre vos con el lápiz.",
+      cancelLabel: "No", confirmLabel: "Buscar",
+    })
+    if (!ok) return
+    const lista = lugares.slice(0, 30)
+    for (let i = 0; i < lista.length && sigue.current; i++) {
+      setEstado("Buscando nombres: " + (i + 1) + " de " + lista.length + " (" + porciento(i + 1, lista.length) + ")")
+      const l = lista[i]
+      if (nombres[l.clave]) continue
+      try {
+        const r = await Location.reverseGeocode({ latitude: Number(l.lat.toFixed(2)), longitude: Number(l.lon.toFixed(2)), locale: "es-AR" })
+        const p = r && r[0]
+        const n = p ? p.locality || p.administrativeArea || p.name : null
+        if (n) setNombres(x => ({ ...x, [l.clave]: x[l.clave] ?? n }))
+      } catch { /* sin nombre: queda el lápiz */ }
+      await new Promise<void>(ok => setTimeout(() => ok(), 1200))
+    }
+    setEstado("")
+  }
+
+  async function crear() {
+    if (!lugares) return
+    const lista = lugares.filter(l => elegidos.includes(l.clave))
+    if (lista.some(l => !nombres[l.clave])) {
+      await Dialog.alert({ message: "Ponele nombre a los lugares elegidos con el lápiz, o tocá \"Buscar los nombres\".", buttonLabel: "Entendido" })
+      return
+    }
+    // Dos zonas con el mismo nombre van al mismo álbum.
+    const porNombre = new Map<string, Foto[]>()
+    for (const l of lista) porNombre.set(nombres[l.clave], [...(porNombre.get(nombres[l.clave]) ?? []), ...l.fotos])
+    const ok = await Dialog.confirm({
+      title: "¿Armar " + cuantas(porNombre.size, "álbum", "álbumes") + "?",
+      message: "Se crean en la app Fotos. No se mueve ni se borra ninguna foto.",
+      cancelLabel: "Cancelar", confirmLabel: "Armar",
+    })
+    if (!ok) return
+    try {
+      await crearVarios([...porNombre].map(([titulo, fotos]) => ({ titulo, fotos })), n => setEstado("Armando: " + n + " de " + porNombre.size + " (" + porciento(n, porNombre.size) + ")"))
+      setElegidos([])
+    } catch (e) { await avisarError("Al armar álbumes por lugar", e) }
+    setEstado("")
+  }
+
+  return <List
+    navigationTitle="Álbumes por lugar"
+    navigationBarTitleDisplayMode="inline"
+    toolbar={{ topBarLeading: <Encabezado volver={volver} /> }}
+  >
+    <Section footer={<Text>
+      {lugares ? miles(conLugar) + " de tus " + miles(biblio.fotos.length) + " fotos guardaron dónde se sacaron (" + porciento(conLugar, biblio.fotos.length) + ")." : ""}
+    </Text>}>
+      {lugares === null
+        ? <Text>Buscando lugares…</Text>
+        : estado
+          ? <Text>{estado}</Text>
+          : <Button title="Buscar los nombres" systemImage="map" disabled={lugares.length === 0} action={() => { buscarNombres() }} />}
+      {lugares && !estado
+        ? <Button title={elegidos.length === 0 ? "Elegí abajo qué lugares querés" : "Armar álbumes con " + cuantas(elegidos.length, "lugar", "lugares")}
+          disabled={elegidos.length === 0} action={() => { crear() }} />
+        : null}
+    </Section>
+    <Section>
+      {(lugares ?? []).map((l, i) => <FilaElegir
+        key={l.clave}
+        foto={l.fotos[0]}
+        titulo={nombres[l.clave] ?? "Lugar " + (i + 1)}
+        detalle={cuantas(l.fotos.length, "foto", "fotos") + " (" + porciento(l.fotos.length, conLugar) + ") · " + fechaCorta(l.fotos[l.fotos.length - 1].fecha) + " a " + fechaCorta(l.fotos[0].fecha)}
+        marcada={elegidos.includes(l.clave)}
+        alTocar={() => setElegidos(e => e.includes(l.clave) ? e.filter(x => x !== l.clave) : [...e, l.clave])}
+        renombrar={() => { ponerNombre(l) }}
+      />)}
+      {lugares && lugares.length === 0 ? <Text>No encontré lugares con suficientes fotos.</Text> : null}
+    </Section>
+  </List>
+}
+
+function PantallaPapeles({ biblio, volver, quitar }: PropsPantalla) {
+  const [alcance, setAlcance] = useState("200")
+  const [paso, setPaso] = useState<{ hecho: number; total: number; bajando: boolean } | null>(null)
+  const [halladas, setHalladas] = useState<{ foto: Foto; texto: string }[] | null>(null)
+  const [miradas, setMiradas] = useState(0)
+  const [faltan, setFaltan] = useState<Foto[]>([])
+  const [palabra, setPalabra] = useState("")
+  const [ocupada, setOcupada] = useState(false)
+  const { marcadas, setMarcadas, alternar } = usarMarcas(() => new Set())
+  const seguir = useRef(true)
+  useEffect(() => () => { seguir.current = false }, [])
+
+  const camara = biblio.fotos.filter(f => !f.captura)
+  const vivas = new Set(camara.map(f => f.id))
+  const busco = palabra.trim().toLowerCase()
+  const lista = (halladas ?? []).filter(h => vivas.has(h.foto.id) && (!busco || h.texto.includes(busco))).map(h => h.foto)
+  const elegidas = lista.filter(f => marcadas.has(f.id))
+
+  async function imagenParaLeer(f: Foto, bajar: boolean): Promise<UIImage | null> {
+    if (bajar) return pedirImagen(f, 1200, { modo: "highQualityFormat", red: true, segundos: 40 })
+    const buena = await pedirImagen(f, 1200, { modo: "highQualityFormat", red: false, segundos: 8 })
+    if (buena) return buena
+    // La copia chica que guarda el teléfono sirve solo si alcanza para leer.
+    const chica = await pedirImagen(f, 1200, { modo: "fastFormat", red: false, segundos: 5 })
+    return chica && Math.max(chica.width, chica.height) >= 800 ? chica : null
+  }
+
+  // Sin bajar nada, mira lo que está en el teléfono. Con bajar, sigue con las que faltaron.
+  async function leer(bajar: boolean) {
+    seguir.current = true
+    const mirar = bajar ? faltan.filter(f => vivas.has(f.id)) : camara.slice(0, Number(alcance))
+    const res = bajar && halladas ? [...halladas] : []
+    const sinLeer: Foto[] = []
+    let hechas = 0
+    try {
+      for (const f of mirar) {
+        if (!seguir.current) break
+        if (bajar || hechas % 3 === 0) { setPaso({ hecho: hechas, total: mirar.length, bajando: bajar }); await respirar() }
+        try {
+          const img = await imagenParaLeer(f, bajar)
+          if (!img) sinLeer.push(f)
+          else {
+            const buscarTexto = () => Vision.recognizeText(img, { recognitionLevel: "fast", recognitionLanguages: ["es-ES", "en-US"] })
+            const r = await buscarTexto().catch(async e => {
+              if (!oculta) throw e
+              await hastaVolver()
+              return buscarTexto()
+            })
+            if (r.text.replace(/\s/g, "").length >= LETRAS_PARA_PAPEL) res.push({ foto: f, texto: r.text.toLowerCase() })
+          }
+        } catch { sinLeer.push(f) }
+        hechas++
+      }
+      res.sort((a, b) => b.foto.fecha - a.foto.fecha)
+      setHalladas(res)
+      if (bajar) setFaltan([...sinLeer, ...mirar.slice(hechas)])
+      else { setFaltan(sinLeer); setMiradas(hechas) }
+    } catch (e) { await avisarError("Al leer papeles", e) }
+    setPaso(null)
+  }
+
+  async function aAlbum() {
+    const fotos = elegidas.length > 0 ? elegidas : lista
+    const titulo = await Dialog.prompt({
+      title: "Nombre del álbum", message: "Van " + cuantas(fotos.length, "foto", "fotos") + ". Siguen también en tu galería.",
+      defaultValue: "Papeles y comprobantes", cancelLabel: "Cancelar", confirmLabel: "Armar",
+    })
+    if (!titulo || !titulo.trim()) return
+    setOcupada(true)
+    try { await crearVarios([{ titulo: titulo.trim(), fotos }], () => { }) }
+    catch (e) { await avisarError("Al armar el álbum de papeles", e) }
+    setOcupada(false)
+  }
+
+  async function borrarAhora() {
+    setOcupada(true)
+    try {
+      const ids = await borrar(elegidas, "")
+      if (ids.length > 0) { quitar(ids); setMarcadas(new Set()) }
+    } catch (e) { await avisarError("Al borrar papeles", e) }
+    setOcupada(false)
+  }
+
+  return <ScrollView
+    navigationTitle="Papeles y comprobantes"
+    navigationBarTitleDisplayMode="inline"
+    toolbar={{ topBarLeading: <Encabezado volver={volver} /> }}
+    safeAreaInset={halladas && !paso && lista.length > 0 ? {
+      bottom: { content: <BarraBorrar cantidad={elegidas.length} total={lista.length} unidad="fotos" ocupada={ocupada} borrarAhora={borrarAhora} /> },
+    } : undefined}
+  >
+    <VStack spacing={14} padding={16}>
+      {paso
+        ? <Avance texto={paso.bajando ? "Bajando y leyendo tus fotos" : "Leyendo el texto de tus fotos"} hecho={paso.hecho} total={paso.total} frenar={() => { seguir.current = false }} />
+        : halladas === null
+          ? <VStack spacing={14}>
+            <Text>Busca fotos con bastante texto, como recibos, facturas o apuntes, para juntarlas en un álbum o borrarlas. El texto se lee en tu iPhone.</Text>
+            <Picker title="Cuántas mirar" value={alcance} onChanged={setAlcance} pickerStyle="segmented">
+              <Text tag="200">200</Text>
+              <Text tag="500">500</Text>
+              <Text tag="2000">2.000</Text>
+            </Picker>
+            <Text font="footnote" foregroundStyle="secondaryLabel">Empieza por las más nuevas. Es lo más lento de la app.</Text>
+            <Button title="Empezar a leer" systemImage="doc.text.magnifyingglass" buttonStyle="borderedProminent" action={() => { sinDormir(() => leer(false)) }} />
+          </VStack>
+          : <VStack spacing={14}>
+            <Text font="subheadline" foregroundStyle="secondaryLabel">
+              {cuantas(lista.length, "foto con texto", "fotos con texto") + " de " + miles(miradas) + " que miré (" + porciento(lista.length, miradas) + ")."
+                + (faltan.length > 0 ? " Quedaron sin leer " + miles(faltan.length) + " (" + porciento(faltan.length, miradas) + "), quizás porque están solo en iCloud." : "")}
+            </Text>
+            {faltan.length > 0
+              ? <VStack spacing={6}>
+                <Button title={"Bajar y leer las que faltan (" + miles(faltan.length) + ")"} systemImage="icloud.and.arrow.down" buttonStyle="bordered" disabled={ocupada} action={() => { sinDormir(() => leer(true)) }} />
+                <Text font="footnote" foregroundStyle="secondaryLabel">Usa internet y puede tardar: conviene con Wi-Fi. Podés frenar cuando quieras.</Text>
+              </VStack>
+              : null}
+            <TextField title="Buscar una palabra" prompt="Por ejemplo: factura" value={palabra} onChanged={setPalabra} textFieldStyle="roundedBorder" />
+            <HStack>
+              <Button title={elegidas.length > 0 ? "Álbum con las elegidas" : "Álbum con todas"} systemImage="rectangle.stack.badge.plus" disabled={lista.length === 0 || ocupada} action={() => { aAlbum() }} />
+              <Spacer />
+              <Button title="Leer de nuevo" action={() => { setHalladas(null); setMarcadas(new Set()) }} />
+            </HStack>
+            {lista.length === 0
+              ? <Vacio icono="doc.text" titulo="No encontré papeles" texto="Probá con otra palabra o con más fotos." />
+              : <Grilla fotos={lista} marcadas={marcadas} alternar={alternar} />}
+          </VStack>}
+    </VStack>
+  </ScrollView>
+}
+
+function PantallaPrivacidad({ volver }: { volver: () => void }) {
+  return <List
+    navigationTitle="Tus fotos y los permisos"
+    navigationBarTitleDisplayMode="inline"
+    toolbar={{ topBarLeading: <Encabezado volver={volver} /> }}
+  >
+    <Section header={<Text>Qué permiso pide</Text>}>
+      <Text>Acceso a todas tus fotos. Lo necesita para mostrarlas, compararlas, armar álbumes y borrar las que elijas.</Text>
+      <Text>El permiso queda a nombre de Scripting, la app donde corre esta. Lo cambiás en Configuración, Privacidad y seguridad, Fotos, Scripting.</Text>
+    </Section>
+    <Section header={<Text>Qué hace con ellas</Text>}>
+      <Text>Las mira en el teléfono. Este código no manda fotos a ningún lado ni guarda copias.</Text>
+      <Text>Si una foto está solo en iCloud, el iPhone la baja para mostrártela.</Text>
+      <Text>Solo si tocás "Buscar los nombres" en Álbumes por lugar, se le pregunta a Apple cómo se llama cada zona.</Text>
+    </Section>
+    <Section header={<Text>Versiones nuevas</Text>}>
+      <Text>Al abrir, la app pregunta en GitHub si hay una versión nueva. No manda nada tuyo. Solo la instala si leés los cambios y aceptás.</Text>
+    </Section>
+    <Section header={<Text>Cómo borra</Text>}>
+      <Text>Elegís, confirmás en la app y después te pregunta el iPhone. Lo borrado queda unos 30 días en Fotos, en "Eliminado".</Text>
+    </Section>
+  </List>
+}
+
+function Opcion({ icono, color, titulo, detalle, abrir }: { icono: string; color: "systemOrange" | "systemRed" | "systemPurple" | "systemBlue" | "systemGreen" | "systemIndigo" | "secondaryLabel"; titulo: string; detalle: string; abrir: () => void }) {
+  return <Button action={abrir} buttonStyle="plain">
+    <HStack spacing={14} contentShape="rect" padding={{ vertical: 4 }}>
+      <Image systemName={icono} font="title2" foregroundStyle={color} frame={{ width: 34 }} />
+      <VStack alignment="leading" spacing={2}>
+        <Text font="headline">{titulo}</Text>
+        <Text font="footnote" foregroundStyle="secondaryLabel">{detalle}</Text>
+      </VStack>
+      <Spacer />
+      <Image systemName="chevron.right" foregroundStyle="tertiaryLabel" />
+    </HStack>
+  </Button>
+}
+
+function App({ sistema }: { sistema: Sistema }) {
+  const cerrar = Navigation.useDismiss()
+  const [pantalla, setPantalla] = useState<Pantalla>("inicio")
+  const [biblio, setBiblio] = useState<Biblioteca | null>(null)
+  const [analisis, setAnalisis] = useState<Analisis | null>(null)
+  const [estado, setEstado] = useState<"bienvenida" | "leyendo" | "listo" | "sinPermiso">("bienvenida")
+  const [limitado, setLimitado] = useState(false)
+
+  async function empezar() {
+    setEstado("leyendo")
+    try {
+      if (typeof Photos.fetchAssets !== "function") {
+        await Dialog.alert({ title: "Falta actualizar", message: "Actualizá la app Scripting desde el App Store y volvé a abrir esto.", buttonLabel: "Entendido" })
+        setEstado("bienvenida")
+        return
+      }
+      const b = await leerConPaciencia()
+      const permiso = Photos.authorizationStatus("readWrite")
+      if (permiso === "denied" || permiso === "restricted") { setEstado("sinPermiso"); return }
+      setLimitado(permiso === "limited")
+      setBiblio(b)
+      setEstado("listo")
+      Storage.set("yaEmpezo", true)
+    } catch (e) {
+      const permiso = Photos.authorizationStatus("readWrite")
+      if (permiso === "denied" || permiso === "restricted") { setEstado("sinPermiso"); return }
+      setEstado("bienvenida")
+      if (esDePermiso(e)) setEstado("sinPermiso")
+      else await avisarError("Al leer la galería", e)
+    }
+  }
+
+  useEffect(() => {
+    sistema.listo()
+    if (Storage.get<boolean>("yaEmpezo")) empezar()
+  }, [])
+
+  function quitar(ids: string[]) {
+    const s = new Set(ids)
+    const queda = (f: Foto) => !s.has(f.id)
+    setBiblio(b => b ? { fotos: b.fotos.filter(queda), videos: b.videos.filter(queda) } : b)
+    setAnalisis(a => {
+      if (!a) return a
+      const limpiar = (gs: Grupo[]) => gs.map(g => ({ clave: g.clave, fotos: g.fotos.filter(queda) })).filter(g => g.fotos.length > 1)
+      return { ...a, repetidas: limpiar(a.repetidas), parecidas: limpiar(a.parecidas) }
+    })
+  }
+
+  const volver = () => setPantalla("inicio")
+  const salir = <Button title="Cerrar" action={() => cerrar()} />
+
+  if (pantalla === "privacidad") return <NavigationStack><PantallaPrivacidad volver={volver} /></NavigationStack>
+
+  if (!biblio || estado !== "listo") {
+    return <NavigationStack>
+      <VStack
+        spacing={18}
+        padding={24}
+        navigationTitle="Ordenar mi galería"
+        navigationBarTitleDisplayMode="inline"
+        toolbar={{ cancellationAction: salir }}
+        frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+      >
+        <Image systemName="photo.on.rectangle.angled" font="largeTitle" foregroundStyle="systemBlue" />
+        {estado === "leyendo"
+          ? <VStack spacing={12}>
+            <ProgressView />
+            <Text>Leyendo tu galería…</Text>
+          </VStack>
+          : estado === "sinPermiso"
+            ? <VStack spacing={12}>
+              <Text font="headline">Falta el permiso para ver tus fotos</Text>
+              <Text multilineTextAlignment="center">{"Dáselo en " + RUTA_PERMISO + ". Después volvé y tocá Reintentar."}</Text>
+              <Button title="Reintentar" buttonStyle="borderedProminent" action={() => { empezar() }} />
+            </VStack>
+            : <VStack spacing={12}>
+              <Text font="title2">Ordená tus fotos sin subirlas a ningún lado</Text>
+              <Text multilineTextAlignment="center">El iPhone te va a pedir permiso para ver tus fotos. Elegí el acceso completo: la app las mira en tu teléfono y no borra nada sin que lo confirmes.</Text>
+              <Button title="Empezar" buttonStyle="borderedProminent" action={() => { empezar() }} />
+              <Button title="Qué hace con mis fotos" action={() => setPantalla("privacidad")} />
+            </VStack>}
+      </VStack>
+    </NavigationStack>
+  }
+
+  const props: PropsPantalla = { biblio, volver, quitar }
+  if (pantalla === "capturas") return <NavigationStack><PantallaCapturas {...props} /></NavigationStack>
+  if (pantalla === "videos") return <NavigationStack><PantallaVideos {...props} /></NavigationStack>
+  if (pantalla === "fechas") return <NavigationStack><PantallaFechas {...props} /></NavigationStack>
+  if (pantalla === "lugares") return <NavigationStack><PantallaLugares {...props} /></NavigationStack>
+  if (pantalla === "papeles") return <NavigationStack><PantallaPapeles {...props} /></NavigationStack>
+  if (pantalla === "repetidas" || pantalla === "parecidas") {
+    return <NavigationStack>
+      <PantallaGrupos key={pantalla} {...props} limitado={limitado} tipo={pantalla} analisis={analisis} setAnalisis={setAnalisis} />
+    </NavigationStack>
+  }
+
+  const total = biblio.fotos.length + biblio.videos.length
+  const capturas = biblio.fotos.filter(f => f.captura).length
+  const enGrupos = (gs: Grupo[]) => gs.reduce((n, g) => n + g.fotos.length, 0)
+  return <NavigationStack>
+    <List
+      navigationTitle="Ordenar mi galería"
+      toolbar={{ cancellationAction: salir, topBarTrailing: <Button title="Actualizar" systemImage="arrow.clockwise" action={() => { setAnalisis(null); empezar() }} /> }}
+    >
+      <Section footer={limitado ? <Text>{"La app ve solo las fotos que elegiste al dar el permiso, y compara solo esas. Para que vea todas: " + RUTA_PERMISO + ". Después cerrá y volvé a abrir esta app."}</Text> : undefined}>
+        <VStack alignment="leading" spacing={4}>
+          <Text font="title2">{miles(total) + " en tu galería"}</Text>
+          <Text font="subheadline" foregroundStyle="secondaryLabel">
+            {cuantas(biblio.fotos.length, "foto", "fotos") + " (" + porciento(biblio.fotos.length, total) + ") y " + cuantas(biblio.videos.length, "video", "videos") + " (" + porciento(biblio.videos.length, total) + ")"}
+          </Text>
+        </VStack>
+      </Section>
+      <Section header={<Text>Hacer lugar</Text>}>
+        <Opcion icono="camera.viewfinder" color="systemOrange" titulo="Capturas viejas"
+          detalle={cuantas(capturas, "captura", "capturas") + " en total (" + porciento(capturas, biblio.fotos.length) + " de tus fotos)"} abrir={() => setPantalla("capturas")} />
+        <Opcion icono="square.on.square" color="systemRed" titulo="Repetidas"
+          detalle={analisis ? cuantas(enGrupos(analisis.repetidas), "foto", "fotos") + " en grupos (" + porciento(enGrupos(analisis.repetidas), analisis.miradas) + " de las que miré)" : "Fotos que se ven iguales"} abrir={() => setPantalla("repetidas")} />
+        <Opcion icono="square.stack.3d.down.right" color="systemPurple" titulo="Parecidas"
+          detalle={analisis ? cuantas(enGrupos(analisis.parecidas), "foto", "fotos") + " en grupos (" + porciento(enGrupos(analisis.parecidas), analisis.miradas) + " de las que miré)" : "Varias tomas de lo mismo"} abrir={() => setPantalla("parecidas")} />
+        <Opcion icono="video" color="systemBlue" titulo="Videos pesados"
+          detalle={cuantas(biblio.videos.length, "video", "videos") + ", primero los que más ocupan"} abrir={() => setPantalla("videos")} />
+      </Section>
+      <Section header={<Text>Armar álbumes</Text>}>
+        <Opcion icono="calendar" color="systemGreen" titulo="Por fecha" detalle="Un álbum por mes o por año" abrir={() => setPantalla("fechas")} />
+        <Opcion icono="mappin.and.ellipse" color="systemRed" titulo="Por lugar" detalle="Viajes y lugares donde sacaste fotos" abrir={() => setPantalla("lugares")} />
+        <Opcion icono="doc.text" color="systemIndigo" titulo="Papeles y comprobantes" detalle="Fotos con texto, buscables por palabra" abrir={() => setPantalla("papeles")} />
+      </Section>
+      <Section>
+        <Opcion icono="lock" color="secondaryLabel" titulo="Tus fotos y los permisos" detalle="Qué ve la app y cómo borra" abrir={() => setPantalla("privacidad")} />
+        <Opcion icono="arrow.down.circle" color="secondaryLabel" titulo="Buscar versión nueva" detalle={"Tenés la " + sistema.version + ". Te muestra los cambios antes de instalar"} abrir={() => { sistema.buscar() }} />
+        {sistema.anterior
+          ? <Opcion icono="arrow.uturn.backward" color="secondaryLabel" titulo={"Volver a la " + sistema.anterior} detalle="Si la nueva te da problemas" abrir={() => { sistema.volver() }} />
+          : null}
+      </Section>
+    </List>
+  </NavigationStack>
+}
+
+export async function abrir(sistema: Sistema): Promise<void> {
+  try { AppEvents.scenePhase.addListener(cambioDeFase) } catch { }
+  try {
+    await Navigation.present({ element: <App sistema={sistema} />, modalPresentationStyle: "fullScreen" })
+  } finally {
+    try { AppEvents.scenePhase.removeListener(cambioDeFase) } catch { }
+    try { Device.setWakeLockEnabled(false) } catch { }
+  }
+}
