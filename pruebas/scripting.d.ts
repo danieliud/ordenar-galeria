@@ -56,6 +56,6 @@ declare module "scripting" {
  const ProgressView:F<{value?:number;total?:number;title?:string}>
  const TextField:F<{title:string;value:string;onChanged:(v:string)=>void;prompt?:string}>
  const Navigation:{present(o:{element:JSX.Element;modalPresentationStyle?:"fullScreen"|"pageSheet"}):Promise<any>;useDismiss():(r?:any)=>void}
- const Script:{exit(v?:any):void;directory:string}
+ const Script:{exit(v?:any):void;hasFullAccess():boolean;directory:string}
  function useState<T>(i:T|(()=>T)):[T,(v:T|((p:T)=>T))=>void]; function useEffect(f:()=>void|(()=>void),d?:any[]):void; function useMemo<T>(f:()=>T,d:any[]):T; function useRef<T>(v:T):{current:T}
 }

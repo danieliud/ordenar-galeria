@@ -11,7 +11,7 @@ globalThis.Dialog={alert:async o=>{dial.push(["alert",o])},confirm:async o=>{dia
 const pedidos=[];globalThis.fetch=async u=>{pedidos.push(u);if(red!=="ok")throw new TypeError("sin conexión");const p=u.replace("https://raw.githubusercontent.com/danieliud/ordenar-galeria/main/","");const t=sitio[p];return{ok:t!=null,status:t!=null?200:404,text:async()=>t,json:async()=>JSON.parse(t)}}
 globalThis.Photos={authorizationStatus:()=>"authorized",fetchAssets:async()=>[]};globalThis.Device={screen:{width:390,height:844}}
 globalThis.__load=async c=>{cargas.push(c);const f=`${dir}/m${k++}.mjs`;fs.writeFileSync(f,transformSync(fs.readFileSync(`${dir}/app_${c}.tsx`,"utf8"),{loader:"tsx",jsx:"automatic",format:"esm"}).code.replace('"scripting"',`"${AQUI}mock2.mjs"`).replace('"react/jsx-runtime"',`"${AQUI}node_modules/react/jsx-runtime.js"`));return import(f)}
-fs.writeFileSync("mock2.mjs",fs.readFileSync("mock.mjs","utf8").replace("export const Script={",`export const Script={directory:"${dir}",`).replace("globalThis.__exited=true","globalThis.__salir()"))
+fs.writeFileSync("mock2.mjs",fs.readFileSync("mock.mjs","utf8").replace("export const Script={hasFullAccess:()=>!!globalThis.__pro,",`export const Script={directory:"${dir}",`).replace("globalThis.__exited=true","globalThis.__salir()"))
 globalThis.__presented=[]
 let fin;globalThis.__salir=()=>{salio++;fin?.()}
 const idx=transformSync(fs.readFileSync(R+"index.tsx","utf8"),{loader:"tsx",format:"esm"}).code.replace('"scripting"',`"${AQUI}mock2.mjs"`).replace(/import\("\.\/app_(\w)"\)/g,'__load("$1")')
