@@ -1,11 +1,13 @@
 {
   "formato": 1,
-  "version": "1.4.0",
+  "version": "1.5.0",
   "fecha": "2026-12-27",
-  "archivo": "app/1.4.0.tsx",
-  "sha256": "598b99248ab0a9b0ebdbabb20bd9b7d277e9c0b5b5617f9604d4ffcad3917bae",
-  "bytes": 117935,
+  "archivo": "app/1.5.0.tsx",
+  "sha256": "b33befbcc673eb39603bfe3038054e765fd30d543c79f0329e13bfbcca3859ff",
+  "bytes": 123997,
   "cambios": [
+    "Debajo de cada foto ves cuánto pesa, además de la resolución. Con ≈ es aproximado: pasa con los videos, las Live Photos y las que están solo en iCloud.",
+    "Mientras elegís, ves cuánto pesa todo lo elegido. Después de borrar, te dice cuánto pesaba.",
     "Nuevo: Personas. Junta las caras que se parecen, vos tocás una y le ponés nombre, y te muestra todas sus fotos. También podés buscar por nombre y armar un álbum. La primera vez baja unos 14 MB. Las caras y los nombres quedan solo en tu iPhone.",
     "Lo que antes era Personas y cosas ahora se llama Animales y cosas.",
     "Personas y cosas ya no da error al preparar el reconocedor.",

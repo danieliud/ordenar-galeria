@@ -1,6 +1,6 @@
 // Tipos escritos a mano a partir de la documentación oficial (diciembre 2026)
 declare type PHAssetMediaSubtype = "photoPanorama"|"photoHDR"|"photoScreenshot"|"photoLive"|"photoDepthEffect"|"videoStreamed"|"videoHighFrameRate"|"videoTimelapse"
-declare class Data { toUint8Array(): Uint8Array | null; toHexString():string; toBase64String():string; toRawString(e?:string):string|null; static fromRawString(s:string,e?:string):Data|null }
+declare class Data { size:number; toUint8Array(): Uint8Array | null; toHexString():string; toBase64String():string; toRawString(e?:string):string|null; static fromRawString(s:string,e?:string):Data|null }
 declare namespace Crypto { function sha256(d:Data):Data }
 declare namespace FileManager { const documentsDirectory:string; function createDirectory(p:string,r?:boolean):Promise<void>; function readAsData(p:string):Promise<Data>; function writeAsData(p:string,d:Data):Promise<void>; function remove(p:string):Promise<void>; function readDirectory(p:string,r?:boolean):Promise<string[]>; function exists(p:string):Promise<boolean>; function readAsString(p:string,e?:string):Promise<string>; function writeAsString(p:string,c:string,e?:string):Promise<void> }
 declare function fetch(u:string,o?:{timeout?:number}):Promise<{ok:boolean;status:number;json():Promise<any>;data():Promise<Data>;text():Promise<string>}>
