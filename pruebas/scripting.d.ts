@@ -35,9 +35,11 @@ declare module "scripting" {
  type N = JSX.Element|null|undefined; type C = N|(N|N[])[]
  type Al="top"|"center"|"bottom"|"leading"|"trailing"|"topLeading"|"topTrailing"|"bottomLeading"|"bottomTrailing"
  type Color="systemOrange"|"systemRed"|"systemPurple"|"systemBlue"|"systemGreen"|"systemIndigo"|"secondaryLabel"|"tertiaryLabel"|"label"|"white"|"systemBackground"|"secondarySystemGroupedBackground"
+ type Medida={width:number;height:number}; type Arrastre={time:number;translation:Medida;velocity:Medida;predictedEndTranslation:Medida}
+ interface Gesto<T>{onChanged(f:(v:T)=>void):Gesto<T>;onEnded(f:(v:T)=>void):Gesto<T>} const MagnifyGesture:(min?:number|null)=>Gesto<{magnification:number;velocity:number}>
  interface V { frame?:{width?:number;height?:number;alignment?:Al}|{alignment?:Al;minWidth?:number;minHeight?:number;maxWidth?:number|"infinity";maxHeight?:number|"infinity"}
   padding?:true|number|{horizontal?:number|true;vertical?:number|true;top?:number|true;bottom?:number|true;leading?:number|true;trailing?:number|true}
-  background?:Color|`rgba(${string})`; clipShape?:"circle"|"rect"|"capsule"; tint?:Color; foregroundStyle?:Color; opacity?:number; clipped?:boolean; contentShape?:"rect"|"circle"|"capsule"; onTapGesture?:()=>void; allowsHitTesting?:boolean
+  background?:Color|`rgba(${string})`; clipShape?:"circle"|"rect"|"capsule"; tint?:Color; foregroundStyle?:Color; opacity?:number; clipped?:boolean; contentShape?:"rect"|"circle"|"capsule"; onTapGesture?:(()=>void)|{count:number;perform:()=>void}; onDragGesture?:{minDistance?:number;coordinateSpace?:"local"|"global";onChanged?:(d:Arrastre)=>void;onEnded?:(d:Arrastre)=>void}; simultaneousGesture?:Gesto<any>; offset?:{x:number;y:number}; scaleEffect?:number|{x:number;y:number}; allowsHitTesting?:boolean
   onAppear?:()=>void; onDisappear?:()=>void; disabled?:boolean; tag?:string|number
   font?:"largeTitle"|"title"|"title2"|"title3"|"headline"|"subheadline"|"body"|"callout"|"footnote"|"caption"|"caption2"|number
   multilineTextAlignment?:"center"|"leading"|"trailing"; lineLimit?:number

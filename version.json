@@ -1,11 +1,12 @@
 {
   "formato": 1,
-  "version": "1.7.1",
+  "version": "1.8.0",
   "fecha": "2026-12-28",
-  "archivo": "app/1.7.1.tsx",
-  "sha256": "26e66c8a693f8946aac00981401a8a52b4a83ae3ebbcf17d84ddb0544f397ff4",
-  "bytes": 84853,
+  "archivo": "app/1.8.0.tsx",
+  "sha256": "f5311a171b73356418de8f8d22f0597eef61453090c40763814f8b4892bb1f82",
+  "bytes": 90141,
   "cambios": [
+    "Nuevo: al abrir una foto con dos toques o con la lupa, deslizás hacia los costados para ver las demás, también las del grupo siguiente. Ahí mismo ves si esa foto queda o se borra, y lo cambiás. Se agranda con dos dedos, o con dos toques.",
     "Corrige que la 1.7.0 no abriera.",
     "Dejar solo una ahora deja una y elige todas las demás, también en los grupos grandes. Arriba de cada grupo ves cuántas se borran y cuántas quedan.",
     "Al elegir una foto, la lista ya no debería volver al principio.",
@@ -14,17 +15,6 @@
     "Nuevo: Paisajes. Junta las tomas casi iguales donde no aparece ninguna cara, para que dejes una.",
     "Repetidas ahora muestra solo las que son exactamente el mismo archivo.",
     "La misma foto con distinta resolución pasa a Parecidas. Ahí vienen marcadas las de menor resolución, para que quede la mejor, y podés elegir otra cosa. Las tomas distintas de lo mismo van aparte y sin marcar.",
-    "Debajo de cada foto ves cuánto pesa, además de la resolución. Con ≈ es aproximado: pasa con los videos, las Live Photos y las que están solo en iCloud.",
-    "Mientras elegís, ves cuánto pesa todo lo elegido. Después de borrar, te dice cuánto pesaba.",
-    "Nuevo: Personas. Junta las caras que se parecen, vos tocás una y le ponés nombre, y te muestra todas sus fotos. También podés buscar por nombre y armar un álbum. La primera vez baja unos 14 MB. Las caras y los nombres quedan solo en tu iPhone.",
-    "Lo que antes era Personas y cosas ahora se llama Animales y cosas.",
-    "Personas y cosas ya no da error al preparar el reconocedor.",
-    "Corrige que, después de actualizar, siguiera apareciendo la pantalla de la versión anterior. Si esta vez Personas y cosas todavía da error, cerrá Scripting del todo y volvé a abrirla.",
-    "Nuevo: Personas y cosas. Encuentra fotos con gente, animales, autos, comida y otras cosas, y las buscás por palabra. La primera vez baja unos 6 MB. Todo se mira en tu iPhone.",
-    "Ya no sale el cartel que pide comprar Scripting PRO.",
-    "Con dos toques rápidos se abre la foto, y la lupa es más grande.",
-    "La foto abierta se agranda con dos dedos y los videos se pueden ver.",
-    "Mientras compara o lee, la pantalla no se apaga sola. Si cambiás de app, se pausa y sigue cuando volvés.",
-    "Las fotos que están solo en iCloud se pueden bajar para compararlas o leerlas."
+    "Debajo de cada foto ves cuánto pesa, además de la resolución. Con ≈ es aproximado: pasa con los videos, las Live Photos y las que están solo en iCloud."
   ]
 }
