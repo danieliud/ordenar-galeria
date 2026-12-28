@@ -1,6 +1,6 @@
 # Reconocedores
 
-Los usan las pantallas "Personas" y "Animales y cosas". La app baja estos archivos una sola vez, comprueba su huella y los corre en una página oculta sin acceso a internet: las fotos no salen del teléfono.
+Los usan las pantallas "Personas", "Animales y cosas", "Parecidas" y "Paisajes". La app baja estos archivos una sola vez, comprueba su huella y los corre en una página oculta sin acceso a internet: las fotos no salen del teléfono.
 
 | Archivo | De dónde sale | Licencia |
 | --- | --- | --- |
@@ -11,6 +11,8 @@ Los usan las pantallas "Personas" y "Animales y cosas". La app baja estos archiv
 | `caras-buscar.*` | `ssd_mobilenetv1_model` de face-api: encuentra las caras. | face-api lo distribuye con licencia MIT |
 | `caras-puntos.*` | `face_landmark_68_model` de face-api: ubica ojos, nariz y boca, para enderezar la cara. | face-api lo distribuye con licencia MIT |
 | `caras-quien.*` | `face_recognition_model` de face-api, convertido del de [dlib](https://github.com/davisking/dlib-models): da 128 medidas de una cara. | face-api lo distribuye con licencia MIT |
-| `pagina.js`, `pagina-caras.js` | De este repositorio | |
+| `caras-gesto.*` | `face_expression_model` de face-api: dice si una cara sonríe. | face-api lo distribuye con licencia MIT |
+| `caras-ojos.*` | `iris` de Human 3.3.6, convertido de MediaPipe Iris: con el contorno del ojo se sabe si está abierto. | Human lo distribuye con licencia MIT; MediaPipe es Apache 2.0 |
+| `pagina.js`, `pagina-caras.js`, `pagina-tomas.js` | De este repositorio | |
 
-Si cambia un archivo, hay que actualizar su huella en `MOTOR`, `ARCHIVOS_COSAS` o `ARCHIVOS_CARAS`, dentro de la app.
+Si cambia un archivo, hay que actualizar su huella en `MOTOR`, `ARCHIVOS_COSAS`, `ARCHIVOS_CARAS` o `ARCHIVOS_TOMAS`, dentro de la app.

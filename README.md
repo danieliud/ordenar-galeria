@@ -1,6 +1,6 @@
 # Ordenar mi galería
 
-App para iPhone que encuentra capturas viejas, fotos repetidas o parecidas y videos pesados, arma álbumes por fecha, por lugar o de papeles con texto, y busca fotos por persona, animal o cosa. Corre dentro de Scripting, una app gratuita del App Store con compras adentro, en iOS 17 o más nuevo.
+App para iPhone que encuentra capturas viejas, fotos repetidas o parecidas y videos pesados, propone la mejor de varias tomas, arma álbumes por fecha, por lugar o de papeles con texto, y busca fotos por persona, animal o cosa. Corre dentro de Scripting, una app gratuita del App Store con compras adentro, en iOS 17 o más nuevo.
 
 - Mira las fotos en el teléfono: no las sube a ningún lado.
 - Nunca borra sola: hay que confirmar en la app y otra vez en iOS.

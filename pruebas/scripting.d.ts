@@ -45,7 +45,7 @@ declare module "scripting" {
   scaleToFit?:boolean; scaleToFill?:boolean
   navigationTitle?:string; navigationBarTitleDisplayMode?:"inline"|"large"|"automatic"
   toolbar?:{cancellationAction?:N|N[];confirmationAction?:N|N[];topBarLeading?:N|N[];topBarTrailing?:N|N[];bottomBar?:N|N[]}
-  safeAreaInset?:{bottom?:{alignment?:"leading"|"center"|"trailing";spacing?:number;content:JSX.Element};top?:{content:JSX.Element}} }
+  sheet?:{isPresented:boolean;onChanged:(v:boolean)=>void;content:JSX.Element}; safeAreaInset?:{bottom?:{alignment?:"leading"|"center"|"trailing";spacing?:number;content:JSX.Element};top?:{content:JSX.Element}} }
  type F<P>=(p:P&V&{key?:string|number})=>JSX.Element
  const VStack:F<{spacing?:number;alignment?:"leading"|"center"|"trailing";children?:C}>; const HStack:F<{spacing?:number;alignment?:"top"|"center"|"bottom";children?:C}>
  const ZStack:F<{alignment?:Al;children?:C}>; const Spacer:F<{}>; const List:F<{children?:C}>; const ScrollView:F<{axes?:"vertical"|"horizontal";children?:C}>
