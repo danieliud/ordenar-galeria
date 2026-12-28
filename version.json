@@ -1,11 +1,13 @@
 {
   "formato": 1,
-  "version": "1.3.0",
+  "version": "1.3.1",
   "fecha": "2026-12-27",
-  "archivo": "app/1.3.0.tsx",
-  "sha256": "91c3d573f8d73d32040745af2f207ac2f73e3d6d47af25f0a3bbea8ac683bcae",
-  "bytes": 95313,
+  "archivo": "app/1.3.1.tsx",
+  "sha256": "d1aacffd3e7e5da2c4f68ac60fd7f429526a88ea4933735c23634234c9be29cb",
+  "bytes": 98433,
   "cambios": [
+    "Personas y cosas ya no da error al preparar el reconocedor.",
+    "Corrige que, después de actualizar, siguiera apareciendo la pantalla de la versión anterior. Si esta vez Personas y cosas todavía da error, cerrá Scripting del todo y volvé a abrirla.",
     "Nuevo: Personas y cosas. Encuentra fotos con gente, animales, autos, comida y otras cosas, y las buscás por palabra. La primera vez baja unos 6 MB. Todo se mira en tu iPhone.",
     "Ya no sale el cartel que pide comprar Scripting PRO.",
     "Repetidas dice cuáles son exactamente iguales (mismo archivo y mismos datos), para que sepas que da lo mismo cuál borrar.",

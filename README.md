@@ -14,6 +14,7 @@ App para iPhone que encuentra capturas viejas, fotos repetidas o parecidas y vid
 | --- | --- |
 | `index.tsx` | Arranque: abre la app y busca versiones nuevas. Casi nunca cambia. |
 | `app_a.tsx`, `app_b.tsx` | Los dos lugares donde vive la app: la versión en uso y la anterior. |
+| `arranque/` | El arranque nuevo. La app lo pone en lugar de `index.tsx` al abrir la 1.3.1 o una más nueva. |
 | `script.json` | Nombre, ícono y permisos para Scripting. |
 | `version.json` | Cuál es la última versión, qué cambia y la huella de su archivo. |
 | `app/` | El código de cada versión publicada. |
@@ -25,7 +26,7 @@ El arranque lee `version.json` y `app/` desde la rama `main`, sin cuenta ni clav
 
 ## Sacar una versión nueva
 
-1. Crear `app/X.Y.Z.tsx`. Las primeras líneas tienen que decir "versión X.Y.Z".
+1. Crear `app/X.Y.Z.tsx`. Las primeras líneas tienen que decir "versión X.Y.Z", y `VERSION` tiene que ser la misma.
 2. Actualizar `version.json`: versión, fecha, archivo, `sha256`, `bytes` y cambios.
 3. Correr las pruebas.
 4. Recién después, subir a `main`: desde ese momento se le ofrece a todos los que tienen la app.
@@ -35,3 +36,5 @@ El arranque lee `version.json` y `app/` desde la rama `main`, sin cuenta ni clav
 ## Pruebas
 
 Con Node 22: `cd pruebas && npm install && npm test`. `scripting.d.ts` está escrito a mano desde la documentación de Scripting; no es oficial.
+
+`pruebas/webkit` prueba el reconocedor en el motor de Safari, corriendo en Linux. No reemplaza probarlo en un iPhone.
