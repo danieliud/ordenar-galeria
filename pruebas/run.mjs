@@ -5,7 +5,7 @@ const nueva=process.argv[2];const pro=globalThis.__pro=process.argv[3]==="pro"; 
 const reloj=globalThis.setTimeout;globalThis.setTimeout=(f,ms,...x)=>reloj(f,ms>=5000?ms/50:ms,...x)
 await build({entryPoints:[nueva?`../app/${nueva}.tsx`:"../version-1.1/index.tsx"],outfile:"./out.mjs",bundle:false,format:"esm",jsx:"automatic"})
 let src=(await import("node:fs")).readFileSync("out.mjs","utf8").replace('"scripting"','"./mock.mjs"')
-if(nueva)src+='\nimport {Script as S} from "./mock.mjs";abrir({version:"'+nueva+'",anterior:"1.1.0",listo(){globalThis.__listo=true},buscar(){},volver(){}}).then(()=>S.exit())\n'
+if(nueva)src+='\nimport {Script as SalirDePrueba} from "./mock.mjs";'+(/([\w$]+) as abrir\b/.exec(src)?.[1]??"abrir")+'({version:"'+nueva+'",anterior:"1.1.0",listo(){globalThis.__listo=true},buscar(){},volver(){}}).then(()=>SalirDePrueba.exit())\n'
 ;(await import("node:fs")).writeFileSync("out.mjs",src)
 // ── imágenes de mentira ──
 const rnd=s=>()=>{s=(s*1664525+1013904223)>>>0;return s/2**32}

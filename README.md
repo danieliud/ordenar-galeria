@@ -14,6 +14,7 @@ App para iPhone que encuentra capturas viejas, fotos repetidas o parecidas y vid
 | --- | --- |
 | `index.tsx` | Arranque: abre la app y busca versiones nuevas. Casi nunca cambia. |
 | `app_a.tsx`, `app_b.tsx` | Los dos lugares donde vive la app: la versión en uso y la anterior. |
+| `fuente/` | Desde la 1.7.1, el código para leer. `app/` lleva el mismo código compacto, que arma `pruebas/compactar.mjs`. |
 | `arranque/` | El arranque nuevo. La app lo pone en lugar de `index.tsx` al abrir la 1.3.1 o una más nueva. |
 | `script.json` | Nombre, ícono y permisos para Scripting. |
 | `version.json` | Cuál es la última versión, qué cambia y la huella de su archivo. |

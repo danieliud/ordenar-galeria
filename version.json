@@ -1,11 +1,12 @@
 {
   "formato": 1,
-  "version": "1.7.0",
+  "version": "1.7.1",
   "fecha": "2026-12-28",
-  "archivo": "app/1.7.0.tsx",
-  "sha256": "39431251c1f418182a4cee1869c730cd25c7559777e20eba60d1e689b5087c76",
-  "bytes": 148674,
+  "archivo": "app/1.7.1.tsx",
+  "sha256": "26e66c8a693f8946aac00981401a8a52b4a83ae3ebbcf17d84ddb0544f397ff4",
+  "bytes": 84853,
   "cambios": [
+    "Corrige que la 1.7.0 no abriera.",
     "Dejar solo una ahora deja una y elige todas las demás, también en los grupos grandes. Arriba de cada grupo ves cuántas se borran y cuántas quedan.",
     "Al elegir una foto, la lista ya no debería volver al principio.",
     "Nuevo, en Parecidas: Buscar la mejor de cada grupo. Se fija si salió borrosa, oscura o quemada, y en cada cara si sonríe, si cerró los ojos o si quedó cortada. Después podés elegir las que salieron mal o dejar solo la mejor. La primera vez baja unos 17 MB, y todo se mira en tu iPhone.",
