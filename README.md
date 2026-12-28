@@ -1,6 +1,6 @@
 # Ordenar mi galería
 
-App para iPhone que encuentra capturas viejas, fotos repetidas o parecidas y videos pesados, y arma álbumes por fecha, por lugar o de papeles con texto. Corre dentro de Scripting, una app gratuita del App Store con compras adentro, en iOS 17 o más nuevo.
+App para iPhone que encuentra capturas viejas, fotos repetidas o parecidas y videos pesados, arma álbumes por fecha, por lugar o de papeles con texto, y busca fotos por persona, animal o cosa. Corre dentro de Scripting, una app gratuita del App Store con compras adentro, en iOS 17 o más nuevo.
 
 - Mira las fotos en el teléfono: no las sube a ningún lado.
 - Nunca borra sola: hay que confirmar en la app y otra vez en iOS.
@@ -19,7 +19,7 @@ App para iPhone que encuentra capturas viejas, fotos repetidas o parecidas y vid
 | `version.json` | Cuál es la última versión, qué cambia y la huella de su archivo. |
 | `app/` | El código de cada versión publicada. |
 | `version-1.1/` | La versión de un solo archivo, sin actualizaciones. |
-| `reconocedor/` | Los archivos que reconocen personas y cosas, con su origen y sus licencias. |
+| `reconocedor/` | Los archivos que reconocen caras, animales y cosas, con su origen y sus licencias. |
 | `pruebas/` | La simulación. |
 
 El arranque lee `version.json` y `app/` desde la rama `main`, sin cuenta ni clave. Por eso las actualizaciones funcionan solo si el repositorio es público.
@@ -37,4 +37,4 @@ El arranque lee `version.json` y `app/` desde la rama `main`, sin cuenta ni clav
 
 Con Node 22: `cd pruebas && npm install && npm test`. `scripting.d.ts` está escrito a mano desde la documentación de Scripting; no es oficial.
 
-`pruebas/webkit` prueba el reconocedor en el motor de Safari, corriendo en Linux. No reemplaza probarlo en un iPhone.
+`pruebas/webkit` prueba los reconocedores en el motor de Safari, corriendo en Linux. No reemplaza probarlo en un iPhone.

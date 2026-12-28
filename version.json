@@ -1,11 +1,13 @@
 {
   "formato": 1,
-  "version": "1.3.1",
+  "version": "1.4.0",
   "fecha": "2026-12-27",
-  "archivo": "app/1.3.1.tsx",
-  "sha256": "d1aacffd3e7e5da2c4f68ac60fd7f429526a88ea4933735c23634234c9be29cb",
-  "bytes": 98433,
+  "archivo": "app/1.4.0.tsx",
+  "sha256": "598b99248ab0a9b0ebdbabb20bd9b7d277e9c0b5b5617f9604d4ffcad3917bae",
+  "bytes": 117935,
   "cambios": [
+    "Nuevo: Personas. Junta las caras que se parecen, vos tocás una y le ponés nombre, y te muestra todas sus fotos. También podés buscar por nombre y armar un álbum. La primera vez baja unos 14 MB. Las caras y los nombres quedan solo en tu iPhone.",
+    "Lo que antes era Personas y cosas ahora se llama Animales y cosas.",
     "Personas y cosas ya no da error al preparar el reconocedor.",
     "Corrige que, después de actualizar, siguiera apareciendo la pantalla de la versión anterior. Si esta vez Personas y cosas todavía da error, cerrá Scripting del todo y volvé a abrirla.",
     "Nuevo: Personas y cosas. Encuentra fotos con gente, animales, autos, comida y otras cosas, y las buscás por palabra. La primera vez baja unos 6 MB. Todo se mira en tu iPhone.",

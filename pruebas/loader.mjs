@@ -50,7 +50,7 @@ const vieja=fs.readFileSync(R+"app/1.3.0.tsx","utf8")
 async function hasta(v,texto){pub(v,texto);sitio["arranque/2.tsx"]=fs.readFileSync(R+"arranque/2.tsx","utf8");delete st.pausa;resp=[true];p=await abrir();return p}
 poner();red="no";p=await abrir();await p.cerrar();red="ok";await hasta("1.2.5",fs.readFileSync(R+"app/1.2.5.tsx","utf8"));await p.cerrar();await hasta("1.3.0",vieja)
 if(!dos){assert(p.txt.includes("Tenés la 1.3.0")&&!p.txt.includes("Personas y cosas"));await p.cerrar();ok("arranque viejo: se reproduce la falla, dice 1.3.0 y muestra la pantalla vieja")
- for(const x in memoria)delete memoria[x];sitio["arranque/2.tsx"]="";await hasta(nueva.version,codigo);const antes=fs.readFileSync(R+"index.tsx","utf8");assert(p.txt.includes("Personas y cosas"));await new Promise(r=>setTimeout(r,80));
+ for(const x in memoria)delete memoria[x];sitio["arranque/2.tsx"]="";await hasta(nueva.version,codigo);const antes=fs.readFileSync(R+"index.tsx","utf8");assert(p.txt.includes("Animales y cosas"));await new Promise(r=>setTimeout(r,80));
  assert.equal(fs.readFileSync(dir+"/index.tsx","utf8"),fs.readFileSync(R+"arranque/2.tsx","utf8"));assert(!fs.existsSync(dir+"/prueba_arranque.tsx"));await p.cerrar();ok("la "+nueva.version+" cambia el arranque viejo por el nuevo")
  fs.writeFileSync(dir+"/index.tsx",antes);sitio["arranque/2.tsx"]="otra cosa";p=await abrir();await new Promise(r=>setTimeout(r,80));assert.equal(fs.readFileSync(dir+"/index.tsx","utf8"),antes);await p.cerrar();ok("arranque alterado: no lo instala")
 }else{assert(p.txt.includes("Tenés la 1.3.0")&&p.txt.includes("Personas y cosas"));await p.cerrar()
