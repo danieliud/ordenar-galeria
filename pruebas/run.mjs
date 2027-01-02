@@ -70,6 +70,7 @@ const toca=async i=>{const c=all("VStack").filter(x=>x.props.onTapGesture)[i];aw
 const marcas=()=>all("Image").filter(x=>x.props.systemName==="checkmark.circle.fill").length
 const ok=m=>console.log("✓",m)
 if(process.argv[3]==="tomas"){const {tomas}=await import("./tomas.mjs");await tomas({nueva,assert,act,lib,add,escena,E,all,texto,pantalla,espera,boton,toca,marcas,ok,borradas,dialogos,disco,rnd,envolver,permitir:()=>{perm="authorized"},responder:x=>{resp=x},iOS:x=>{respuestaIOS=x},abiertas:()=>abiertas,bajadas:()=>bajadas});console.log("TODO OK");process.exit(0)}
+if(process.argv[3]==="borradas"){const {borradas:prueba}=await import("./borradas.mjs");await prueba({nueva,assert,act,lib,add,escena,E,all,texto,pantalla,espera,boton,toca,marcas,ok,borradas,dialogos,disco,rnd,envolver,permitir:()=>{perm="authorized"},responder:x=>{resp=x},iOS:x=>{respuestaIOS=x},abiertas:()=>abiertas,bajadas:()=>bajadas});console.log("TODO OK");process.exit(0)}
 await boton("Empezar");assert(pantalla().includes("Falta el permiso"));ok("sin permiso: lo explica")
 perm="limited";globalThis.__fallas=99;await boton("Reintentar");await espera(2400);assert(pantalla().includes("Falta el permiso"));ok("error de permiso con acceso limitado: muestra cómo darlo, sin cartel de error")
 globalThis.__fallas=2;await boton("Reintentar");await espera(1700);assert(pantalla().includes("Para que vea todas"));ok("si falla y después anda: reintenta sola y avisa del acceso limitado")

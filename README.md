@@ -4,6 +4,7 @@ App para iPhone que encuentra capturas viejas, fotos repetidas o parecidas y vid
 
 - Mira las fotos en el teléfono: no las sube a ningún lado.
 - Nunca borra sola: hay que confirmar en la app y otra vez en iOS.
+- Anota en el teléfono qué borraste, para poder buscarlo después en Google Fotos. Esa lista sale de ahí solo si la persona la guarda o la copia.
 - Cada versión nueva muestra qué cambia y se instala solo si la persona la acepta. La anterior queda guardada para poder volver.
 
 **Estado:** la app se está probando en un iPhone. La actualización desde la app pasó las pruebas simuladas.
